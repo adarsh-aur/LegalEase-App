@@ -6,7 +6,7 @@ import { typography } from '../theme/typography';
 import { useTranslation } from '../i18n';
 
 interface BannerProps {
-  tone?: 'info' | 'warn' | 'danger';
+  tone?: 'info' | 'warn' | 'danger' | 'success';
   text: string;
   action?: string;
   onAction?: () => void;
@@ -39,6 +39,11 @@ export const Banner: React.FC<BannerProps> = ({
     border = theme.dangerBorder;
     ink = theme.dangerInk;
     Icon = AlertCircle;
+  } else if (tone === 'success') {
+    bg = theme.primaryTint;
+    border = theme.success;
+    ink = theme.success;
+    Icon = Info;
   }
 
   return (

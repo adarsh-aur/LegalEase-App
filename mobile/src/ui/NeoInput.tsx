@@ -21,6 +21,7 @@ interface NeoInputProps {
   style?: StyleProp<ViewStyle>;
   editable?: boolean;
   accessibilityLabel?: string;
+  onSubmitEditing?: () => void;
 }
 
 export const NeoInput: React.FC<NeoInputProps> = ({
@@ -32,6 +33,7 @@ export const NeoInput: React.FC<NeoInputProps> = ({
   style,
   editable = true,
   accessibilityLabel,
+  onSubmitEditing,
 }) => {
   const { lang } = useTranslation();
 
@@ -51,6 +53,7 @@ export const NeoInput: React.FC<NeoInputProps> = ({
         placeholderTextColor={theme.inkMuted + '90'}
         multiline={multiline}
         editable={editable}
+        onSubmitEditing={onSubmitEditing}
         style={[
           styles.input,
           typography.body(lang),

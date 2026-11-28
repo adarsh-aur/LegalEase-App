@@ -6,25 +6,42 @@ import { neo } from '../theme/neo';
 import { typography } from '../theme/typography';
 import { VerifiedBadge } from './VerifiedBadge';
 import { useTranslation } from '../i18n';
+import { SourceItem } from '../api/types';
 
-interface SourceCardProps {
-  kind: 'article' | 'case';
-  title: string;
-  excerpt: string;
+export interface SourceCardProps {
+  kind?: 'article' | 'case';
+  title?: string;
+  excerpt?: string;
   provenance?: string;
   score?: number;
+  source?: SourceItem;
+  lang?: string;
   onPress?: () => void;
 }
 
 export const SourceCard: React.FC<SourceCardProps> = ({
-  kind,
-  title,
-  excerpt,
-  provenance,
-  score,
+  kind: propKind,
+  title: propTitle,
+  excerpt: propExcerpt,
+  provenance: propProvenance,
+  score: propScore,
+  source,
+  lang: propLang,
   onPress,
 }) => {
-  const { lang } = useTranslation();
+  const { lang: contextLang } = useTranslation();
+  const lang = (propLang as any) || contextLang;
+
+  const kind = source ? source.kind : propKind || 'article';
+  const title = source
+    ? source.title || source.case_title || (source.article_no ? `Article ${source.article_no}` : 'Verified Record')
+    : propTitle || '';
+  const excerpt = source ? source.excerpt : propExcerpt || '';
+  const provenance = source
+    ? `${source.source_repo}${source.revision ? ` @ ${source.revision}` : ''}`
+    : propProvenance;
+  const score = source ? source.score : propScore;
+
   const isArticle = kind === 'article';
   const Icon = isArticle ? BookOpen : Scale;
 
