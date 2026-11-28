@@ -14,6 +14,21 @@ export const LANGUAGE_META: Record<SupportedLang, { name: string; nativeName: st
   ml: { name: 'Malayalam', nativeName: 'മലയാളം', flag: '🇮🇳' },
 };
 
+export interface LawyerProfile {
+  fullName: string;
+  barEnrollmentNo: string;
+  stateBarCouncil: string;
+  yearOfEnrollment: string;
+  primaryPracticeArea: string;
+  primaryCourt: string;
+  contactEmail: string;
+  contactPhone: string;
+  officeAddress?: string;
+  registrationDate: string;
+  isVerified: boolean;
+  status: 'PROVISIONAL' | 'VERIFIED' | 'REJECTED';
+}
+
 interface SettingsState {
   userId: string;
   uiLang: SupportedLang;
@@ -25,6 +40,7 @@ interface SettingsState {
   speakingRate: number;
   deviceVoiceByLang: Partial<Record<SupportedLang, string>>;
   onboardingDone: boolean;
+  lawyerProfile: LawyerProfile | null;
   initSettings: () => Promise<void>;
   setUiLang: (lang: SupportedLang) => Promise<void>;
   setServerUrlOverride: (url: string | null) => Promise<void>;
@@ -35,6 +51,8 @@ interface SettingsState {
   setSpeakingRate: (rate: number) => Promise<void>;
   setDeviceVoice: (lang: SupportedLang, voiceId: string) => Promise<void>;
   setOnboardingDone: (done: boolean) => Promise<void>;
+  setLawyerProfile: (profile: LawyerProfile) => Promise<void>;
+  clearLawyerProfile: () => Promise<void>;
   resetUser: () => Promise<string>;
 }
 
@@ -49,6 +67,7 @@ const SECURE_STORE_KEYS = {
   SPEAKING_RATE: 'legalease_speaking_rate',
   DEVICE_VOICES: 'legalease_device_voices',
   ONBOARDING: 'legalease_onboarding',
+  LAWYER_PROFILE: 'legalease_lawyer_profile',
 };
 
 async function getStoredItem(key: string): Promise<string | null> {
@@ -105,6 +124,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   speakingRate: 1.0,
   deviceVoiceByLang: {},
   onboardingDone: false,
+  lawyerProfile: null,
 
   initSettings: async () => {
     let uid = await getStoredItem(SECURE_STORE_KEYS.USER_ID);
@@ -124,6 +144,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     const savedVoicesStr = await getStoredItem(SECURE_STORE_KEYS.DEVICE_VOICES);
     const savedVoices = savedVoicesStr ? JSON.parse(savedVoicesStr) : {};
     const savedOnboarding = (await getStoredItem(SECURE_STORE_KEYS.ONBOARDING)) === 'true';
+    const savedLawyerStr = await getStoredItem(SECURE_STORE_KEYS.LAWYER_PROFILE);
+    const savedLawyer = savedLawyerStr ? JSON.parse(savedLawyerStr) : null;
 
     set({
       userId: uid,
@@ -136,6 +158,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       speakingRate: savedRate,
       deviceVoiceByLang: savedVoices,
       onboardingDone: savedOnboarding,
+      lawyerProfile: savedLawyer,
     });
   },
 
@@ -187,6 +210,16 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   setOnboardingDone: async (done: boolean) => {
     await setStoredItem(SECURE_STORE_KEYS.ONBOARDING, done ? 'true' : 'false');
     set({ onboardingDone: done });
+  },
+
+  setLawyerProfile: async (profile: LawyerProfile) => {
+    await setStoredItem(SECURE_STORE_KEYS.LAWYER_PROFILE, JSON.stringify(profile));
+    set({ lawyerProfile: profile });
+  },
+
+  clearLawyerProfile: async () => {
+    await deleteStoredItem(SECURE_STORE_KEYS.LAWYER_PROFILE);
+    set({ lawyerProfile: null });
   },
 
   resetUser: async () => {

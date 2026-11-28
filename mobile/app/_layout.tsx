@@ -96,6 +96,7 @@ export default function RootLayout() {
         <Stack.Screen name="help/confirm" />
         <Stack.Screen name="help/result" />
         <Stack.Screen name="lawyer/index" />
+        <Stack.Screen name="lawyer/register" />
         <Stack.Screen name="lawyer/record" />
         <Stack.Screen name="lawyer/verify" />
         <Stack.Screen name="lawyer/brief" />

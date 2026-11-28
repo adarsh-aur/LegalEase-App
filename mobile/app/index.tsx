@@ -16,7 +16,15 @@ import {
   Siren,
   ShieldCheck,
   ChevronRight,
-  Settings as SettingsIcon,
+  BookOpen,
+  Home as HomeIcon,
+  ShoppingBag,
+  Briefcase,
+  AlertOctagon,
+  Award,
+  Sparkles,
+  Lock,
+  ExternalLink,
 } from 'lucide-react-native';
 import { theme } from '@/theme/tokens';
 import { neo } from '@/theme/neo';
@@ -40,6 +48,7 @@ export default function HomeScreen() {
   const serverStatus = useSessionStore((s) => s.serverStatus);
   const dismissedBanners = useSessionStore((s) => s.dismissedBanners);
   const dismissBanner = useSessionStore((s) => s.dismissBanner);
+  const lawyerProfile = useSettingsStore((s) => s.lawyerProfile);
 
   useEffect(() => {
     initSettings();
@@ -67,10 +76,41 @@ export default function HomeScreen() {
     });
   };
 
+  const situations = [
+    {
+      id: 'tenant',
+      icon: HomeIcon,
+      title: 'Tenant & Rental Rights',
+      desc: 'Security deposit disputes, unlawful eviction notice, and rent control safeguards.',
+      sample: 'My landlord is withholding my security deposit without valid repairs.',
+    },
+    {
+      id: 'consumer',
+      icon: ShoppingBag,
+      title: 'Consumer Protection & Refunds',
+      desc: 'Defective products, service deficiencies, and direct e-Daakhil filing.',
+      sample: 'An online retailer refused a refund for a damaged delivered product.',
+    },
+    {
+      id: 'workplace',
+      icon: Briefcase,
+      title: 'Workplace & Salary Issues',
+      desc: 'Unpaid dues, wrongful termination, maternity benefits, and statutory notice periods.',
+      sample: 'Company terminated my contract without giving mandatory notice pay.',
+    },
+    {
+      id: 'cyber',
+      icon: AlertOctagon,
+      title: 'Cyber Fraud & Online Scams',
+      desc: 'Golden-hour reporting (1930 / cybercrime.gov.in) and banking fraud remedies.',
+      sample: 'Money debited from bank account through an unauthorized UPI link.',
+    },
+  ];
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
-        {/* Screenshot-matched Header */}
+        {/* Header */}
         <ScreenHeader
           onEmergencyPress={() => setEmergencyVisible(true)}
           showSettings={true}
@@ -81,7 +121,7 @@ export default function HomeScreen() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {/* Status Banners (F0 requirement) */}
+          {/* Status Banners */}
           {showKeyBanner && (
             <Banner
               tone="info"
@@ -100,8 +140,15 @@ export default function HomeScreen() {
             />
           )}
 
-          {/* Hero Titles */}
+          {/* Hero Section */}
           <View style={styles.heroSection}>
+            <View style={styles.badgeRow}>
+              <View style={styles.trustBadge}>
+                <Award size={12} color={theme.primary} style={{ marginRight: 4 }} />
+                <Text style={styles.trustBadgeText}>6 Languages · Verified Datasets · 100% Free</Text>
+              </View>
+            </View>
+
             <Text style={[typography.title(lang), styles.appTitle]}>
               {t('app.name')}
             </Text>
@@ -151,9 +198,16 @@ export default function HomeScreen() {
               <NeoIconTile icon={Scale} tone="tint" size={60} style={styles.roleIcon} />
               <View style={styles.roleTextContainer}>
                 <View style={styles.cardHeaderRow}>
-                  <Text style={[typography.h2(lang), styles.cardTitle]}>
-                    {t('home.lawyer.title')}
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Text style={[typography.h2(lang), styles.cardTitle]}>
+                      {t('home.lawyer.title')}
+                    </Text>
+                    {lawyerProfile && (
+                      <View style={styles.enrolledPill}>
+                        <Text style={styles.enrolledPillText}>Enrolled</Text>
+                      </View>
+                    )}
+                  </View>
                   <ChevronRight size={20} color={theme.inkMuted} style={styles.cardArrow} />
                 </View>
                 <Text style={[typography.body(lang), styles.cardBody]} allowFontScaling={true}>
@@ -164,7 +218,7 @@ export default function HomeScreen() {
           </NeoCard>
 
           {/* TRY A SAMPLE: Section */}
-          <View style={[styles.sectionHeaderWrap, { marginTop: 24 }]}>
+          <View style={[styles.sectionHeaderWrap, { marginTop: 20 }]}>
             <Text style={typography.sectionLabel(lang)}>
               {t('home.sample')}
             </Text>
@@ -182,6 +236,129 @@ export default function HomeScreen() {
               />
             ))}
           </View>
+
+          {/* HOW IT WORKS - 3 Step Clarity (Think Company inspired) */}
+          <View style={[styles.sectionHeaderWrap, { marginTop: 24 }]}>
+            <Text style={typography.sectionLabel(lang)}>
+              HOW LEGALEASE EMPOWERS YOU
+            </Text>
+          </View>
+
+          <NeoCard style={styles.infoCard}>
+            <View style={styles.stepRow}>
+              <View style={styles.stepBadge}>
+                <Text style={styles.stepNum}>1</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[typography.bodyStrong('en'), styles.stepTitle]}>
+                  Speak Naturally in Your Language
+                </Text>
+                <Text style={[typography.caption('en'), styles.stepDesc]}>
+                  Speak in Hindi, Bengali, Marathi, Kannada, Malayalam, or English. You receive guidance in the exact same language.
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.stepDivider} />
+
+            <View style={styles.stepRow}>
+              <View style={[styles.stepBadge, { backgroundColor: theme.primaryTint }]}>
+                <Text style={[styles.stepNum, { color: theme.primary }]}>2</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[typography.bodyStrong('en'), styles.stepTitle]}>
+                  Zero-Hallucination Legal Grounding
+                </Text>
+                <Text style={[typography.caption('en'), styles.stepDesc]}>
+                  Every explanation is checked strictly against the Constitution of India and Supreme Court precedents. We never invent legal text.
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.stepDivider} />
+
+            <View style={styles.stepRow}>
+              <View style={[styles.stepBadge, { backgroundColor: '#FEF3C7' }]}>
+                <Text style={[styles.stepNum, { color: '#B45309' }]}>3</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[typography.bodyStrong('en'), styles.stepTitle]}>
+                  Free Legal Aid Access (15100)
+                </Text>
+                <Text style={[typography.caption('en'), styles.stepDesc]}>
+                  Immediate one-tap connect to the National Legal Services Authority (NALSA) for free government legal counsel.
+                </Text>
+              </View>
+            </View>
+          </NeoCard>
+
+          {/* COMMON CITIZEN SITUATIONS */}
+          <View style={[styles.sectionHeaderWrap, { marginTop: 24 }]}>
+            <Text style={typography.sectionLabel(lang)}>
+              FREQUENT LEGAL ISSUES
+            </Text>
+          </View>
+
+          <View style={styles.situationGrid}>
+            {situations.map((item) => (
+              <TouchableOpacity
+                key={item.id}
+                onPress={() => {
+                  router.push({
+                    pathname: '/help',
+                    params: { sampleText: item.sample, sampleLabel: item.title },
+                  });
+                }}
+                activeOpacity={0.8}
+                style={[styles.situationCard, neo.raisedSm]}
+              >
+                <View style={styles.situationIconTile}>
+                  <item.icon size={20} color={theme.primary} />
+                </View>
+                <Text style={[typography.bodyStrong('en'), styles.situationTitle]} numberOfLines={1}>
+                  {item.title}
+                </Text>
+                <Text style={[typography.caption('en'), styles.situationDesc]} numberOfLines={2}>
+                  {item.desc}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {/* KEY CONSTITUTIONAL PROTECTIONS */}
+          <View style={[styles.sectionHeaderWrap, { marginTop: 24 }]}>
+            <Text style={typography.sectionLabel(lang)}>
+              YOUR FUNDAMENTAL SAFEGUARDS
+            </Text>
+          </View>
+
+          <NeoCard style={styles.constCard}>
+            <View style={styles.constRow}>
+              <Text style={styles.articleBadge}>Article 21</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={[typography.bodyStrong('en'), styles.constTitle]}>
+                  Right to Life & Personal Liberty
+                </Text>
+                <Text style={[typography.caption('en'), styles.constDesc]}>
+                  Guarantees dignity, fair procedure, and free legal aid for all citizens under Maneka Gandhi precedents.
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.stepDivider} />
+
+            <View style={styles.constRow}>
+              <Text style={styles.articleBadge}>Article 14</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={[typography.bodyStrong('en'), styles.constTitle]}>
+                  Equality Before the Law
+                </Text>
+                <Text style={[typography.caption('en'), styles.constDesc]}>
+                  Prohibits arbitrary administrative action and discrimination across all public and judicial institutions.
+                </Text>
+              </View>
+            </View>
+          </NeoCard>
 
           {/* Emergency Strip (matches screenshot bottom) */}
           <TouchableOpacity
@@ -235,106 +412,229 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 24,
+    paddingBottom: 32,
   },
   heroSection: {
-    marginTop: 12,
+    marginTop: 14,
     marginBottom: 20,
+  },
+  badgeRow: {
+    marginBottom: 8,
+  },
+  trustBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: theme.radius.chip,
+    backgroundColor: theme.primaryTint,
+    alignSelf: 'flex-start',
+    borderWidth: 1,
+    borderColor: theme.primary + '30',
+  },
+  trustBadgeText: {
+    color: theme.primary,
+    fontSize: 11,
+    fontWeight: '700',
   },
   appTitle: {
     color: theme.ink,
-    fontSize: 36,
-    lineHeight: 42,
-    fontWeight: '800',
+    letterSpacing: -0.5,
+    marginBottom: 6,
   },
   appSubtitle: {
     color: theme.inkMuted,
-    fontSize: 17,
-    lineHeight: 24,
-    marginTop: 6,
+    lineHeight: 22,
   },
   sectionHeaderWrap: {
-    marginBottom: 12,
+    marginBottom: 10,
   },
   roleCard: {
-    marginBottom: 16,
-    padding: 20,
-    borderRadius: theme.radius.card,
+    marginBottom: 14,
+    padding: 16,
+    backgroundColor: theme.white,
   },
   roleCardInner: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
   },
   roleIcon: {
     marginRight: 16,
-    marginTop: 2,
   },
   roleTextContainer: {
     flex: 1,
   },
   cardHeaderRow: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: 4,
   },
   cardTitle: {
     color: theme.ink,
-    fontSize: 21,
-    lineHeight: 26,
+    fontSize: 20,
+  },
+  enrolledPill: {
+    backgroundColor: theme.primaryTint,
+    borderRadius: theme.radius.chip,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  enrolledPillText: {
+    fontSize: 10,
+    color: theme.primary,
     fontWeight: '700',
   },
   cardArrow: {
-    marginLeft: 4,
+    marginLeft: 6,
   },
   cardBody: {
     color: theme.inkMuted,
-    fontSize: 15,
-    lineHeight: 21,
+    lineHeight: 20,
+    fontSize: 14,
   },
   chipsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginBottom: 24,
   },
   sampleChip: {
+    marginBottom: 6,
+  },
+  infoCard: {
+    padding: 16,
+    marginBottom: 14,
+    backgroundColor: theme.white,
+  },
+  stepRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  stepBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: theme.primaryTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepNum: {
+    color: theme.primary,
+    fontWeight: '800',
+    fontSize: 13,
+  },
+  stepTitle: {
+    color: theme.ink,
+    fontSize: 14,
+    marginBottom: 2,
+  },
+  stepDesc: {
+    color: theme.inkMuted,
+    lineHeight: 18,
+    fontSize: 12,
+  },
+  stepDivider: {
+    height: 1,
+    backgroundColor: theme.outline,
+    marginVertical: 12,
+  },
+  situationGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 14,
+  },
+  situationCard: {
+    width: '48.5%',
+    padding: 12,
+    borderRadius: 18,
+    backgroundColor: theme.white,
+    borderWidth: 1,
+    borderColor: theme.outline,
+  },
+  situationIconTile: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: theme.primaryTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  situationTitle: {
+    fontSize: 13,
+    color: theme.ink,
     marginBottom: 4,
+  },
+  situationDesc: {
+    fontSize: 11,
+    color: theme.inkMuted,
+    lineHeight: 15,
+  },
+  constCard: {
+    padding: 16,
+    marginBottom: 14,
+    backgroundColor: theme.white,
+  },
+  constRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  articleBadge: {
+    backgroundColor: theme.primaryTint,
+    color: theme.primary,
+    fontWeight: '800',
+    fontSize: 11,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    overflow: 'hidden',
+    marginTop: 2,
+  },
+  constTitle: {
+    color: theme.ink,
+    fontSize: 14,
+    marginBottom: 2,
+  },
+  constDesc: {
+    color: theme.inkMuted,
+    lineHeight: 18,
+    fontSize: 12,
   },
   emergencyStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 14,
+    paddingVertical: 12,
     paddingHorizontal: 16,
     borderRadius: 20,
     backgroundColor: theme.dangerBg,
     borderWidth: 1,
     borderColor: theme.dangerBorder,
-    marginBottom: 18,
-    minHeight: 52,
+    marginTop: 10,
+    marginBottom: 14,
   },
   stripIcon: {
     marginRight: 10,
   },
   stripText: {
-    color: theme.dangerInk,
-    fontWeight: '700',
-    fontSize: 13,
     flex: 1,
+    color: theme.dangerInk,
+    fontWeight: '600',
     lineHeight: 18,
   },
   footerWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 8,
+    paddingVertical: 10,
   },
   footerIcon: {
     marginRight: 6,
   },
   footerText: {
     color: theme.inkMuted,
-    fontSize: 13,
     textAlign: 'center',
   },
 });

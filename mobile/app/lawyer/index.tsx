@@ -28,6 +28,7 @@ import { NeoChip } from '@/ui/NeoChip';
 import { Banner } from '@/ui/Banner';
 import { VerifiedBadge } from '@/ui/VerifiedBadge';
 import { useTranslation } from '@/i18n';
+import { useSettingsStore } from '@/state/settings';
 import { searchConstitution, searchCases, transcribeAudio } from '@/api/endpoints';
 import { ConstitutionHit, CaseHit } from '@/api/types';
 import {
@@ -36,12 +37,14 @@ import {
   cleanupAudioFile,
   requestMicPermissions,
 } from '@/audio/recorder';
+import { ShieldCheck, UserCheck } from 'lucide-react-native';
 
 type Tab = 'constitution' | 'cases';
 
 export default function LawyerSearchScreen() {
   const router = useRouter();
   const { lang, t } = useTranslation();
+  const lawyerProfile = useSettingsStore((s) => s.lawyerProfile);
 
   const [tab, setTab] = useState<Tab>('constitution');
   const [query, setQuery] = useState('');
@@ -159,6 +162,49 @@ export default function LawyerSearchScreen() {
             <FileText size={18} color={theme.primary} />
           </TouchableOpacity>
         </View>
+
+        {/* Lawyer Registration / Identity Banner */}
+        {!lawyerProfile ? (
+          <NeoCard style={styles.registrationPrompt}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+              <ShieldCheck size={20} color={theme.goldAccent} style={{ marginRight: 8 }} />
+              <Text style={[typography.bodyStrong('en'), { color: theme.ink, flex: 1 }]}>
+                Advocate Registration Required
+              </Text>
+            </View>
+            <Text style={[typography.caption('en'), { color: theme.inkMuted, marginBottom: 10 }]}>
+              Please enroll with your Bar Council credentials to enable official citation verification and authenticated legal research.
+            </Text>
+            <NeoButton
+              label="Enroll as Advocate"
+              icon={UserCheck}
+              tone="primary"
+              onPress={() => router.push('/lawyer/register')}
+              style={{ minHeight: 44 }}
+            />
+          </NeoCard>
+        ) : (
+          <View style={styles.profileBadge}>
+            <View style={{ flex: 1 }}>
+              <Text style={[typography.bodyStrong('en'), { color: theme.ink, fontSize: 13 }]}>
+                ⚖️ {lawyerProfile.fullName}
+              </Text>
+              <Text style={[typography.caption('en'), { color: theme.subtleSlate, fontSize: 11 }]}>
+                Bar: {lawyerProfile.barEnrollmentNo} · {lawyerProfile.stateBarCouncil}
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => router.push('/lawyer/register')}
+              style={styles.editProfileBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Edit advocate profile"
+            >
+              <Text style={[typography.caption('en'), { color: theme.primary, fontWeight: '700' }]}>
+                Edit
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* Tab switcher */}
         <NeoSegmented
@@ -359,5 +405,30 @@ const styles = StyleSheet.create({
   },
   scoreBar: {
     height: 4, borderRadius: 2, maxWidth: 120,
+  },
+  registrationPrompt: {
+    padding: theme.spacing.md,
+    marginBottom: 14,
+    backgroundColor: theme.white,
+    borderColor: theme.goldAccent + '40',
+  },
+  profileBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 10,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    backgroundColor: theme.primaryTint,
+    borderWidth: 1,
+    borderColor: theme.primary + '30',
+    marginBottom: 14,
+  },
+  editProfileBtn: {
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: theme.radius.chip,
+    backgroundColor: theme.white,
+    borderWidth: 1,
+    borderColor: theme.outline,
   },
 });

@@ -2,39 +2,39 @@ import { ViewStyle, Platform } from 'react-native';
 import { theme } from './tokens';
 
 const sh = (d: number, blur: number) => [
-  { offsetX: d, offsetY: d, blurRadius: blur, color: theme.shade },        // dark, bottom-right
-  { offsetX: -d, offsetY: -d, blurRadius: blur, color: theme.highlight },   // light, top-left
+  { offsetX: 0, offsetY: d, blurRadius: blur, color: 'rgba(15,23,42,0.08)' },
+  { offsetX: 0, offsetY: 1, blurRadius: 2, color: 'rgba(15,23,42,0.04)' },
 ];
 
 export const neo = {
   raised: {
-    backgroundColor: theme.bg,
-    boxShadow: sh(8, 16),
-  } as ViewStyle, // cards, hero mic
-  raisedSm: {
-    backgroundColor: theme.bg,
-    boxShadow: sh(4, 8),
-  } as ViewStyle, // chips, pills, tiles
-  flat: {
-    backgroundColor: theme.bg,
+    backgroundColor: theme.white,
     borderWidth: 1,
     borderColor: theme.outline,
-  } as ViewStyle, // list rows (performance-friendly)
+    boxShadow: sh(6, 14),
+  } as ViewStyle, // Cards, hero sections
+  raisedSm: {
+    backgroundColor: theme.white,
+    borderWidth: 1,
+    borderColor: theme.outline,
+    boxShadow: sh(2, 6),
+  } as ViewStyle, // Chips, pills, tiles
+  flat: {
+    backgroundColor: theme.white,
+    borderWidth: 1,
+    borderColor: theme.outline,
+  } as ViewStyle, // List rows & verified records
   pressed: {
-    backgroundColor: theme.bg,
-    boxShadow: [ // INSET — pressed/selected/input
-      { offsetX: 4, offsetY: 4, blurRadius: 8, color: theme.shade, inset: true },
-      { offsetX: -4, offsetY: -4, blurRadius: 8, color: theme.highlight, inset: true },
-    ],
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: theme.outline,
   } as ViewStyle,
   primaryRaised: {
     backgroundColor: theme.primary,
     boxShadow: [
-      { offsetX: 4, offsetY: 6, blurRadius: 12, color: 'rgba(15,118,110,0.35)' },
-      { offsetX: -2, offsetY: -2, blurRadius: 6, color: 'rgba(255,255,255,0.4)' },
+      { offsetX: 0, offsetY: 4, blurRadius: 10, color: 'rgba(13,92,88,0.30)' },
     ],
   } as ViewStyle,
 };
 
-// Android < 10 cannot draw inset shadows natively
 export const supportsInset = !(Platform.OS === 'android' && Number(Platform.Version) < 29);

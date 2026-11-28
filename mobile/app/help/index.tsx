@@ -96,14 +96,16 @@ export default function HelpScreen() {
           setErrorMessage('Microphone permission is required for voice input.');
           return;
         }
-        await startAudioRecording();
+        await startAudioRecording(lang, (liveText) => {
+          setTextInput(liveText);
+        });
         setMicState('recording');
       } catch (err: any) {
         if (err.message === 'MIC_DENIED') {
           setMicDenied(true);
           setErrorMessage('Microphone permission denied.');
         } else {
-          setErrorMessage('Failed to start recording.');
+          setErrorMessage('Failed to start recording. Please try typing or check browser permissions.');
         }
       }
     } else if (micState === 'recording') {
@@ -113,38 +115,75 @@ export default function HelpScreen() {
       let recordedUri: string | null = null;
       try {
         recordedUri = await stopAudioRecording();
-        if (!recordedUri) {
-          throw new Error('Recording too short.');
+        const capturedText = textInput.trim();
+
+        // If we have transcribed text from live speech, prioritize it
+        if (capturedText.length >= 3) {
+          try {
+            const result = await analyzeIssue({
+              user_id: userId,
+              text: capturedText,
+              input_lang: 'auto',
+              output_lang: 'same',
+              consent_to_store: consentToStore,
+            });
+            stopRotatingStatus();
+            setMicState('idle');
+            setCurrentAnalysis(result);
+            router.push('/help/result');
+            return;
+          } catch (apiErr: any) {
+            // Backend offline: keep text in input and notify user
+            stopRotatingStatus();
+            setMicState('idle');
+            setErrorMessage(
+              'Your spoken question is captured above! (Backend API is offline; you can edit or connect to Free Legal Aid 15100 below).'
+            );
+            return;
+          }
         }
 
-        const formData = new FormData();
-        formData.append('audio', {
-          uri: recordedUri,
-          name: 'voice.m4a',
-          type: 'audio/m4a',
-        } as any);
-        formData.append('user_id', userId);
-        formData.append('confirm_low_confidence', 'true');
-        formData.append('speak', 'true');
+        // Native audio upload path if text wasn't already streamed
+        if (recordedUri && recordedUri !== 'web_audio_recording') {
+          const formData = new FormData();
+          formData.append('audio', {
+            uri: recordedUri,
+            name: 'voice.m4a',
+            type: 'audio/m4a',
+          } as any);
+          formData.append('user_id', userId);
+          formData.append('confirm_low_confidence', 'true');
+          formData.append('speak', 'true');
 
-        const result = await voiceAnalyze(formData);
-        stopRotatingStatus();
-        setMicState('idle');
+          const result = await voiceAnalyze(formData);
+          stopRotatingStatus();
+          setMicState('idle');
 
-        if (result.status === 'NEEDS_CONFIRMATION') {
-          setCurrentAnalysis(result);
-          router.push('/help/confirm');
+          if (result.status === 'NEEDS_CONFIRMATION') {
+            setCurrentAnalysis(result);
+            router.push('/help/confirm');
+          } else {
+            setCurrentAnalysis(result);
+            router.push('/help/result');
+          }
         } else {
-          setCurrentAnalysis(result);
-          router.push('/help/result');
+          stopRotatingStatus();
+          setMicState('idle');
+          if (!capturedText) {
+            setErrorMessage('No speech detected. Please speak closer to the mic or type your question.');
+          }
         }
       } catch (err: any) {
         stopRotatingStatus();
         setMicState('idle');
         if (err.message === 'TOO_SHORT') {
-          setErrorMessage('Recording was too short. Please speak for at least 1 second.');
+          setErrorMessage('Recording was too short. Please speak for at least 1-2 seconds.');
         } else {
-          setErrorMessage(err.message || 'Error processing voice analysis.');
+          setErrorMessage(
+            textInput.trim()
+              ? 'Your speech was captured above. (Backend server is offline).'
+              : err.message || 'Error processing voice analysis.'
+          );
         }
       } finally {
         if (recordedUri) {

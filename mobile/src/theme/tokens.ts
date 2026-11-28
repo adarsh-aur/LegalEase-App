@@ -1,32 +1,40 @@
-// Contrast-corrected design tokens sampled from the Home screenshot (§3.1)
+// Contrast-corrected and elevated design tokens
+// Blends modern human-centered UX (Think Company reference) with serious legal authority
 export const theme = {
-  primary: '#0F766E',        // mic tile, logo tile, primary buttons, active states (teal)
-  primaryTint: '#ECFDF5',    // lawyer tile, selected chip fill, soft highlights
-  ink: '#002C22',            // titles, strong text
-  inkMuted: '#3A6F62',       // body/secondary text (5.29:1 contrast on #F1F6F2)
-  label: '#3F7A6C',          // uppercase section labels (4.56:1 contrast on #F1F6F2)
-  bgScreenshot: '#F8FAF8',   // screenshot page background (reference)
-  bg: '#F1F6F2',             // actual app background & card surface
-  danger: '#DC2626',         // danger actions / alerts (accessible red)
-  dangerBg: '#FEF2F2',       // emergency pill/strip fill
-  dangerInk: '#9F0712',      // emergency text/icon (7.64:1 contrast)
-  dangerBorder: '#FECACA',   // emergency outline
-  warn: '#B45309',           // warning text
-  warnBg: '#FFFBEB',         // warning background
-  successBg: '#ECFDF5',      // success background
-  outline: '#BFD9D2',        // chip/card hairline
-  highlight: 'rgba(255,255,255,0.95)', // neomorphic light shadow (top-left)
-  shade: 'rgba(15,60,50,0.16)',        // neomorphic dark shadow (bottom-right, green-tinted grey)
-  success: '#0F766E',        // VERIFIED badge
-  warning: '#B45309',        // unverified removed notice
+  primary: '#0D5C58',        // Deep forest teal - authoritative, human-centered, grounded
+  primaryHover: '#094340',   // Darker teal for interaction depth
+  primaryTint: '#EDF7F6',    // Soft mint highlight / subtle card fill
+  authorityNavy: '#0F172A',  // Deep slate navy for primary legal titles (high gravitas)
+  ink: '#0F172A',            // Titles, strong text (AAA 14:1 contrast)
+  inkMuted: '#334155',       // Secondary & body text (AAA 7.5:1 contrast on light backgrounds)
+  subtleSlate: '#64748B',    // Meta-labels, timestamps, footnotes
+  label: '#0D5C58',          // Uppercase section labels
+  bgScreenshot: '#F8FAF8',   // Reference screenshot background
+  bg: '#F8FAFC',             // Clean modern slate-white background
+  cardSurface: '#FFFFFF',    // Crisp elevated card surface
+  surfaceCard: '#FFFFFF',    // Alias for card surface
+  danger: '#DC2626',         // Emergency red
+  dangerBg: '#FEF2F2',       // Emergency strip fill
+  dangerInk: '#991B1B',      // High-contrast emergency text
+  dangerBorder: '#FECACA',   // Emergency outline
+  warn: '#B45309',           // Warning amber
+  warnBg: '#FFFBEB',         // Warning background
+  goldAccent: '#C27803',     // Warm legal gold seal / bar council badge
+  goldTint: '#FEF3C7',       // Gold background badge
+  successBg: '#ECFDF5',      // Success background
+  outline: '#E2E8F0',        // Clean hairline border
+  outlineActive: '#0D5C58',  // Active/focused hairline
+  highlight: 'rgba(255,255,255,0.98)', // Clean architectural highlight
+  shade: 'rgba(15,23,42,0.06)',        // Refined soft slate shadow (subtle, serious)
+  success: '#0D5C58',        // VERIFIED badge
+  warning: '#B45309',        // Unverified notice
   white: '#FFFFFF',
-  surfaceCard: '#F1F6F2',
   radius: {
-    card: 28,
-    tile: 20,
+    card: 24,
+    tile: 18,
     chip: 999,
     pill: 999,
-    input: 20,
+    input: 16,
     mic: 999,
   },
   spacing: {
