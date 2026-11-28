@@ -6,10 +6,22 @@ import {
   StyleSheet,
   TouchableOpacity,
   SafeAreaView,
-  ActivityIndicator,
+  Linking,
+  Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Server, ArrowLeft, CheckCircle2, XCircle, RefreshCw, AlertCircle } from 'lucide-react-native';
+import {
+  ArrowLeft,
+  RefreshCw,
+  Play,
+  Upload,
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
+  ExternalLink,
+  Activity,
+} from 'lucide-react-native';
+import * as DocumentPicker from 'expo-document-picker';
 import { theme } from '@/theme/tokens';
 import { neo } from '@/theme/neo';
 import { typography } from '@/theme/typography';
@@ -19,9 +31,10 @@ import { Banner } from '@/ui/Banner';
 import { useTranslation } from '@/i18n';
 import { useSettingsStore } from '@/state/settings';
 import { useSessionStore } from '@/state/session';
-import { defaultBaseUrl, getActiveBaseUrl } from '@/api/client';
-import { getHealth, getSetupStatus } from '@/api/endpoints';
+import { defaultBaseUrl } from '@/api/client';
+import { getHealth, getSetupStatus, uploadDataset } from '@/api/endpoints';
 import { HealthStatus, SetupStatus } from '@/api/types';
+import { useBootstrap } from '@/features/setup/useBootstrap';
 
 export default function ServerScreen() {
   const router = useRouter();
@@ -33,12 +46,24 @@ export default function ServerScreen() {
 
   const [inputUrl, setInputUrl] = useState(serverUrlOverride || defaultBaseUrl());
   const [testing, setTesting] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadMessage, setUploadMessage] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<{
     healthy: boolean;
     health?: HealthStatus;
     setup?: SetupStatus;
     error?: string;
   } | null>(null);
+
+  const {
+    activeJob,
+    loading: bootstrapLoading,
+    error: bootstrapError,
+    manifest,
+    manifestLoading,
+    fetchManifest,
+    triggerBootstrap,
+  } = useBootstrap();
 
   useEffect(() => {
     testConnection();
@@ -61,6 +86,7 @@ export default function ServerScreen() {
         setup: setup || undefined,
       });
       setServerStatus(setup, true);
+      fetchManifest();
     } catch (err: any) {
       setTestResult({
         healthy: false,
@@ -85,6 +111,42 @@ export default function ServerScreen() {
     await testConnection(def);
   };
 
+  const handleUploadFile = async (datasetId: string, kind: 'constitution' | 'cases') => {
+    setUploading(true);
+    setUploadMessage(null);
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: '*/*',
+        copyToCacheDirectory: true,
+      });
+
+      if (result.canceled || !result.assets || result.assets.length === 0) {
+        setUploading(false);
+        return;
+      }
+
+      const fileAsset = result.assets[0];
+      const formData = new FormData();
+      formData.append('file', {
+        uri: fileAsset.uri,
+        name: fileAsset.name,
+        type: fileAsset.mimeType || 'application/octet-stream',
+      } as any);
+      formData.append('dataset_id', datasetId);
+      formData.append('kind', kind);
+      formData.append('source_url', 'manual_upload');
+      formData.append('licence', 'public_domain');
+
+      const res = await uploadDataset(formData);
+      setUploadMessage(`Successfully ingested ${res.chunks_added} chunks!`);
+      testConnection();
+    } catch (err: any) {
+      setUploadMessage(`Upload failed: ${err.message || 'Error uploading dataset'}`);
+    } finally {
+      setUploading(false);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
@@ -99,7 +161,14 @@ export default function ServerScreen() {
             <ArrowLeft size={20} color={theme.ink} />
           </TouchableOpacity>
           <Text style={[typography.h2(lang), styles.title]}>{t('server.title')}</Text>
-          <View style={{ width: 38 }} />
+          <TouchableOpacity
+            onPress={() => router.push('/settings/diagnostics')}
+            style={[styles.backBtn, neo.raisedSm]}
+            accessibilityRole="button"
+            accessibilityLabel="Diagnostics"
+          >
+            <Activity size={18} color={theme.primary} />
+          </TouchableOpacity>
         </View>
 
         <ScrollView
@@ -125,7 +194,7 @@ export default function ServerScreen() {
             />
           )}
 
-          {/* Server URL Input */}
+          {/* Server Address Config */}
           <View style={styles.card}>
             <Text style={[typography.sectionLabel(lang), styles.label]}>
               {t('server.address')}
@@ -156,78 +225,129 @@ export default function ServerScreen() {
             </View>
           </View>
 
-          {/* Server Diagnostics & Status info */}
-          {testResult?.setup && (
-            <View style={[styles.statusCard, neo.raisedSm]}>
-              <Text style={[typography.h3(lang), styles.statusCardTitle]}>
-                Server Status & Features
+          {/* Knowledge Base Setup / Bootstrap Section (F9) */}
+          <View style={[styles.sectionCard, neo.raisedSm]}>
+            <View style={styles.sectionCardHeader}>
+              <Text style={[typography.h3(lang), styles.sectionCardTitle]}>
+                Knowledge Base Setup
+              </Text>
+              <NeoButton
+                label="Run Bootstrap"
+                icon={Play}
+                tone="primary"
+                loading={bootstrapLoading}
+                onPress={() => triggerBootstrap()}
+                style={styles.bootstrapBtn}
+              />
+            </View>
+
+            <Text style={[typography.body(lang), styles.sectionCardDesc]}>
+              One-click bootstrap downloads public Constitution and case-law datasets, extracts
+              chunks, and prepares vector search.
+            </Text>
+
+            {bootstrapError && <Banner tone="danger" text={bootstrapError} />}
+
+            {/* Active Job Progress */}
+            {activeJob && (
+              <View style={styles.jobBox}>
+                <View style={styles.jobHeader}>
+                  <Text style={styles.jobStatusText}>
+                    Status: <Text style={{ fontWeight: '700' }}>{activeJob.status.toUpperCase()}</Text>
+                  </Text>
+                  <Text style={styles.jobPercentText}>{activeJob.progress}%</Text>
+                </View>
+
+                {/* Progress Bar */}
+                <View style={styles.progressBarBg}>
+                  <View
+                    style={[styles.progressBarFill, { width: `${Math.min(100, activeJob.progress)}%` }]}
+                  />
+                </View>
+
+                {/* Step List */}
+                <View style={styles.stepList}>
+                  {activeJob.steps.map((st, idx) => {
+                    const isDone = st.status === 'succeeded';
+                    const isSkipped = st.status === 'skipped';
+                    const isRunning = st.status === 'running';
+
+                    return (
+                      <View key={idx} style={styles.stepRow}>
+                        {isDone ? (
+                          <CheckCircle2 size={16} color={theme.primary} style={styles.stepIcon} />
+                        ) : isSkipped ? (
+                          <AlertTriangle size={16} color={theme.warning} style={styles.stepIcon} />
+                        ) : (
+                          <Clock size={16} color={isRunning ? theme.primary : theme.inkMuted} style={styles.stepIcon} />
+                        )}
+                        <Text style={[styles.stepText, isDone && { color: theme.ink }]}>
+                          {st.name} {st.detail ? `(${st.detail})` : ''}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            )}
+          </View>
+
+          {/* Manual Datasets Manifest (§5 F9) */}
+          {manifest.length > 0 && (
+            <View style={[styles.sectionCard, neo.raisedSm, { marginTop: 16 }]}>
+              <Text style={[typography.h3(lang), styles.sectionCardTitle]}>
+                Manual Dataset Manifest
+              </Text>
+              <Text style={[typography.caption(lang), styles.manifestSub]}>
+                If server cannot download automatically, tap to view source or upload files directly.
               </Text>
 
-              {/* Keys status */}
-              <View style={styles.infoRow}>
-                <Text style={styles.infoKey}>GROQ_API_KEY:</Text>
-                <View
-                  style={[
-                    styles.tag,
-                    testResult.setup.keys.GROQ_API_KEY === 'set'
-                      ? styles.tagSuccess
-                      : styles.tagWarn,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.tagText,
-                      testResult.setup.keys.GROQ_API_KEY === 'set'
-                        ? { color: theme.primary }
-                        : { color: theme.warning },
-                    ]}
-                  >
-                    {testResult.setup.keys.GROQ_API_KEY === 'set' ? 'Configured' : 'Not Set (Degraded)'}
-                  </Text>
+              {uploadMessage && (
+                <Banner tone={uploadMessage.includes('failed') ? 'danger' : 'info'} text={uploadMessage} />
+              )}
+
+              {manifest.map((ds) => (
+                <View key={ds.dataset_id} style={styles.manifestRow}>
+                  <View style={styles.manifestInfo}>
+                    <Text style={styles.manifestName}>{ds.name}</Text>
+                    <TouchableOpacity
+                      onPress={() => Linking.openURL(ds.url)}
+                      style={styles.urlLink}
+                    >
+                      <Text style={styles.urlText}>Source Link</Text>
+                      <ExternalLink size={12} color={theme.primary} style={{ marginLeft: 4 }} />
+                    </TouchableOpacity>
+                  </View>
+
+                  <View style={styles.manifestActions}>
+                    <View
+                      style={[
+                        styles.tag,
+                        ds.present ? styles.tagSuccess : styles.tagWarn,
+                        { marginRight: 8 },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.tagText,
+                          ds.present ? { color: theme.primary } : { color: theme.warning },
+                        ]}
+                      >
+                        {ds.present ? 'Ready' : 'Missing'}
+                      </Text>
+                    </View>
+
+                    <NeoButton
+                      label="Upload"
+                      icon={Upload}
+                      tone="neutral"
+                      loading={uploading}
+                      onPress={() => handleUploadFile(ds.dataset_id, ds.kind)}
+                      style={styles.uploadBtn}
+                    />
+                  </View>
                 </View>
-              </View>
-
-              {/* Knowledge Base */}
-              <View style={styles.infoRow}>
-                <Text style={styles.infoKey}>Knowledge Base:</Text>
-                <View
-                  style={[
-                    styles.tag,
-                    testResult.setup.kb.ready ? styles.tagSuccess : styles.tagWarn,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.tagText,
-                      testResult.setup.kb.ready
-                        ? { color: theme.primary }
-                        : { color: theme.warning },
-                    ]}
-                  >
-                    {testResult.setup.kb.ready
-                      ? `Ready (${testResult.setup.kb.constitution_rows ?? 395} rows)`
-                      : 'Empty (Needs Bootstrap)'}
-                  </Text>
-                </View>
-              </View>
-
-              {/* Search Features */}
-              <View style={styles.infoRow}>
-                <Text style={styles.infoKey}>Verified Search:</Text>
-                <Text style={styles.infoVal}>
-                  {testResult.setup.features.search_verified?.available ? 'Available' : 'Offline'}
-                </Text>
-              </View>
-
-              {/* Server TTS */}
-              <View style={styles.infoRow}>
-                <Text style={styles.infoKey}>Server Voices:</Text>
-                <Text style={styles.infoVal}>
-                  {testResult.setup.features.tts_server?.available
-                    ? 'Active'
-                    : 'Client TTS Fallback Active'}
-                </Text>
-              </View>
+              ))}
             </View>
           )}
         </ScrollView>
@@ -272,7 +392,7 @@ const styles = StyleSheet.create({
   },
   card: {
     marginTop: 10,
-    marginBottom: 20,
+    marginBottom: 16,
   },
   label: {
     marginBottom: 8,
@@ -287,41 +407,122 @@ const styles = StyleSheet.create({
   actionBtn: {
     flex: 1,
   },
-  statusCard: {
+  sectionCard: {
     padding: 18,
     borderRadius: 22,
     backgroundColor: theme.white,
     borderWidth: 1,
     borderColor: theme.outline,
-    marginTop: 8,
   },
-  statusCardTitle: {
+  sectionCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  sectionCardTitle: {
     fontSize: 17,
     fontWeight: '700',
     color: theme.ink,
+  },
+  bootstrapBtn: {
+    minHeight: 40,
+    paddingHorizontal: 14,
+  },
+  sectionCardDesc: {
+    fontSize: 14,
+    color: theme.inkMuted,
+    lineHeight: 20,
     marginBottom: 14,
   },
-  infoRow: {
+  jobBox: {
+    padding: 12,
+    borderRadius: 16,
+    backgroundColor: theme.bg,
+    marginTop: 8,
+  },
+  jobHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  jobStatusText: {
+    fontSize: 13,
+    color: theme.ink,
+  },
+  jobPercentText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: theme.primary,
+  },
+  progressBarBg: {
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: theme.outline,
+    overflow: 'hidden',
+    marginBottom: 12,
+  },
+  progressBarFill: {
+    height: '100%',
+    backgroundColor: theme.primary,
+    borderRadius: 4,
+  },
+  stepList: {
+    gap: 6,
+  },
+  stepRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  stepIcon: {
+    marginRight: 8,
+  },
+  stepText: {
+    fontSize: 12,
+    color: theme.inkMuted,
+    flex: 1,
+  },
+  manifestSub: {
+    color: theme.inkMuted,
+    marginBottom: 12,
+  },
+  manifestRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.outline + '40',
+    borderTopWidth: 1,
+    borderTopColor: theme.outline + '40',
   },
-  infoKey: {
+  manifestInfo: {
+    flex: 1,
+  },
+  manifestName: {
     fontSize: 14,
-    color: theme.inkMuted,
     fontWeight: '600',
-  },
-  infoVal: {
-    fontSize: 14,
     color: theme.ink,
-    fontWeight: '600',
+  },
+  urlLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 2,
+  },
+  urlText: {
+    fontSize: 12,
+    color: theme.primary,
+    textDecorationLine: 'underline',
+  },
+  manifestActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  uploadBtn: {
+    minHeight: 36,
+    paddingHorizontal: 12,
   },
   tag: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: theme.radius.chip,
   },
   tagSuccess: {
@@ -331,7 +532,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFBEB',
   },
   tagText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
   },
 });
