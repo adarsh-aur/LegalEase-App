@@ -7,20 +7,6 @@ const sh = (d: number, blur: number) => [
 ];
 
 export const neo = {
-  thinkGlass: {
-    backgroundColor: 'rgba(13, 21, 38, 0.88)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    boxShadow: [
-      { offsetX: 0, offsetY: 8, blurRadius: 32, color: 'rgba(0, 0, 0, 0.60)' },
-      { offsetX: 0, offsetY: 0, blurRadius: 40, color: 'rgba(239, 68, 68, 0.18)' },
-    ],
-  } as ViewStyle,
-  thinkPill: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.10)',
-  } as ViewStyle,
   raised: {
     backgroundColor: theme.white,
     borderWidth: 1,

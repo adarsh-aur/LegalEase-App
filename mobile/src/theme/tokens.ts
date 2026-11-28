@@ -1,33 +1,6 @@
-export const thinkTheme = {
-  bg: '#060B14',              // Cosmic obsidian navy background (ui1.png & ui2.png)
-  bgSecondary: '#0B1220',     // Subtle ambient background
-  card: 'rgba(13, 21, 38, 0.92)', // Frosted translucent dark card
-  cardBorder: 'rgba(255, 255, 255, 0.12)',
-  glowRed: 'rgba(239, 68, 68, 0.30)',
-  coralRed: '#FF3B30',        // Think Company signature coral red
-  vibrantRed: '#EF4444',      // Big "Ask Think" red heading
-  textWhite: '#FFFFFF',
-  textMuted: '#94A3B8',
-  textSecondary: '#CBD5E1',
-  pillBg: 'rgba(255, 255, 255, 0.06)',
-  pillBorder: 'rgba(255, 255, 255, 0.10)',
-  inputBg: '#FFFFFF',
-  inputText: '#060B14',
-  buttonRed: '#EF4444',
-  glowUnderline: '#EF4444',
-};
-
 // Contrast-corrected and elevated design tokens
 // Blends modern human-centered UX (Think Company reference) with serious legal authority
 export const theme = {
-  thinkBg: '#060B14',
-  thinkCard: 'rgba(13, 21, 38, 0.92)',
-  thinkCoral: '#FF3B30',
-  thinkRed: '#EF4444',
-  thinkGlow: 'rgba(239, 68, 68, 0.30)',
-  thinkTextMuted: '#94A3B8',
-  thinkPillBg: 'rgba(255, 255, 255, 0.07)',
-  thinkPillBorder: 'rgba(255, 255, 255, 0.12)',
   primary: '#0D5C58',        // Deep forest teal - authoritative, human-centered, grounded
   primaryHover: '#094340',   // Darker teal for interaction depth
   primaryTint: '#EDF7F6',    // Soft mint highlight / subtle card fill
