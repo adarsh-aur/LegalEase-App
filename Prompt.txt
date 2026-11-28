@@ -1,0 +1,66 @@
+You are working on LegalEase, a voice-first, 6-language (English, Hindi, Bengali, Marathi,
+Kannada, Malayalam) legal-information app in React Native + Expo with a neomorphic UI.
+
+INPUTS (read all of them fully before writing any code)
+1. ANTIGRAVITY_MOBILE_APP_DIRECTIONS.md  -> your build spec: design system, 10 user flows
+   (F0-F9), endpoint-to-screen map, error matrix, 17 acceptance tests (A1-A17), milestones M0-M9.
+2. ANTIGRAVITY_DIRECTIONS.md (v1.4)      -> the backend API contract (56 endpoints). It is the
+   source of truth for every request and response. Do NOT modify the backend.
+3. Screenshot_2026-11-21_201111.png       -> the Home screen you must match.
+
+Where the spec and reality disagree, log it in docs/CONTRACT_MISMATCHES.md and code defensively.
+
+HARD RULES (breaking any of these = failure)
+- No AI keys (GROQ_API_KEY / HF_TOKEN) anywhere in the app, bundle or repo.
+- Zero-hallucination UI: show legal content only from backend response fields. Never invent,
+  summarise or hard-code law. Only the emergency numbers (112, 15100) and the fixed disclaimer
+  may be hard-coded.
+- The reply language always equals the input language (input_lang:"auto", output_lang:"same").
+- No mock or demo legal data in production code. Test fixtures must be named FIXTURE_* and
+  excluded from the bundle.
+- Never claim something works without evidence you produced by running it. If you cannot test
+  something (real device, TalkBack, a live key), say so explicitly.
+- Use the latest STABLE Expo SDK (check with `npm view expo version`; not a beta, and not
+  SDK 56). Install packages only with `npx expo install`. Use expo-audio, not expo-av.
+
+PHASE 1 - BUILD (act as a senior React Native engineer)
+- Post a short plan first, then build milestones M0-M9 in order. Commit after each milestone
+  with a clear message, and run `npx tsc --noEmit`, `npx eslint .` and `npx jest` as you go.
+- Match the Home screenshot side by side. Use the contrast-corrected tokens in the spec.
+- Run the backend with `docker compose up --build` and develop against it, including a run
+  with NO keys set (the app must degrade gracefully: key-not-set banners, never a crash).
+
+PHASE 2 - QA (switch to a senior QA engineer; try to break your own work)
+- Run every static, unit, component, contract and integration check in the spec's section 12,
+  including the endpoint contract check against ANTIGRAVITY_DIRECTIONS.md.
+- Execute acceptance tests A1-A17 against the live backend, in both key-set and no-key modes
+  where possible. For each: PASS / FAIL / NOT RUN (with the reason) plus evidence
+  (command output, screenshot, or log excerpt).
+- Also test: all 6 languages for same-language replies; all 6 scripts for clipped text; 200%
+  font scale; offline/server-down; mic permission denied; low-confidence transcript -> confirm
+  screen; NO_VERIFIED_CONTEXT; fake Article 9999 and fake quote verification.
+- Log every defect with severity (P0 crash/data/safety, P1 broken flow, P2 cosmetic) in
+  docs/QA_REPORT.md. Fix P0 and P1, then re-test. Do not publish while any P0/P1 is open.
+
+PHASE 3 - PUBLISH
+- Check `gh auth status`. If GitHub is not authenticated, STOP and tell me exactly what to
+  run. Do not invent credentials or skip this.
+- If a git remote already exists for the backend project, add the app under mobile/ in that
+  repo. Otherwise create a new PUBLIC repo named "legalease" containing the backend and mobile/.
+- Before pushing: add .gitignore (.env, node_modules, data/, manual_data/), LICENSE and a README
+  (quick start `docker compose up --build`, how to run the app, supported languages, known
+  limits from spec section 14, screenshots). Run a secret scan; it must find nothing.
+- Push, then verify it is public (`gh repo view --json visibility,url` and an unauthenticated
+  fetch of the URL). Tag v1.0.0.
+
+FINAL REPORT (in this order)
+1. Repo URL and visibility proof.
+2. Expo SDK / React Native versions installed, and why.
+3. A1-A17 results table with evidence, and a list of everything NOT RUN and why.
+4. Defects found and fixed, and any still open.
+5. Side-by-side Home screenshot comparison.
+6. Total lines of original code.
+7. Every deviation from the spec, with the reason.
+
+If blocked at any point: stop, report the step, the exact error and what you need from me.
+Do not work around it by embedding keys, hard-coding legal text or mocking production code.

@@ -1,0 +1,55 @@
+{
+  "expo": {
+    "name": "LegalEase",
+    "slug": "legalease",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "legalease",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "LegalEase uses the microphone so you can describe your problem by voice."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#F1F6F2",
+        "foregroundImage": "./assets/images/android-icon-foreground.png"
+      },
+      "permissions": ["RECORD_AUDIO"]
+    },
+    "web": {
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "LegalEase uses the microphone so you can describe your problem by voice."
+        }
+      ],
+      "expo-secure-store",
+      "expo-localization",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          },
+          "ios": {
+            "NSAppTransportSecurity": {
+              "NSAllowsLocalNetworking": true
+            }
+          }
+        }
+      ],
+      "expo-font",
+      "expo-sharing",
+      "expo-asset"
+    ]
+  }
+}
