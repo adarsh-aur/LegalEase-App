@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { Stack } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
@@ -11,11 +11,16 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 import * as SplashScreen from 'expo-splash-screen';
 import { theme } from '@/theme/tokens';
+import { useSettingsStore } from '@/state/settings';
+import { useSessionStore } from '@/state/session';
+import { getHealth, getSetupStatus, getUserPreferences } from '@/api/endpoints';
 
-// Prevent splash screen from auto-hiding until fonts are loaded
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
+  const router = useRouter();
+  const segments = useSegments();
+
   const [fontsLoaded] = useFonts({
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
@@ -23,13 +28,53 @@ export default function RootLayout() {
     PlusJakartaSans_700Bold,
   });
 
-  useEffect(() => {
-    if (fontsLoaded) {
-      SplashScreen.hideAsync().catch(() => {});
-    }
-  }, [fontsLoaded]);
+  const initSettings = useSettingsStore((s) => s.initSettings);
+  const onboardingDone = useSettingsStore((s) => s.onboardingDone);
+  const userId = useSettingsStore((s) => s.userId);
+  const setServerStatus = useSessionStore((s) => s.setServerStatus);
 
-  if (!fontsLoaded) {
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    async function bootstrap() {
+      try {
+        await initSettings();
+
+        // F0: Probe server health with 4s timeout
+        try {
+          const health = await getHealth();
+          const setup = await getSetupStatus().catch(() => null);
+          setServerStatus(setup, true);
+
+          const uid = useSettingsStore.getState().userId;
+          if (uid) {
+            getUserPreferences(uid).catch(() => {});
+          }
+        } catch {
+          // Server unreachable -> record state without crash
+          setServerStatus(null, false);
+        }
+      } finally {
+        setReady(true);
+      }
+    }
+
+    bootstrap();
+  }, [initSettings, setServerStatus]);
+
+  useEffect(() => {
+    if (fontsLoaded && ready) {
+      SplashScreen.hideAsync().catch(() => {});
+
+      // If first run, navigate to onboarding
+      const inOnboarding = segments[0] === 'onboarding';
+      if (!onboardingDone && !inOnboarding) {
+        router.replace('/onboarding');
+      }
+    }
+  }, [fontsLoaded, ready, onboardingDone, segments, router]);
+
+  if (!fontsLoaded || !ready) {
     return null;
   }
 
@@ -44,6 +89,10 @@ export default function RootLayout() {
         }}
       >
         <Stack.Screen name="index" />
+        <Stack.Screen name="onboarding" />
+        <Stack.Screen name="emergency" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="language" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="settings/server" />
       </Stack>
     </SafeAreaProvider>
   );
