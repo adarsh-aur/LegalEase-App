@@ -213,7 +213,13 @@ export default function HelpScreen() {
               tone="danger"
               text="Microphone access is disabled."
               action={t('action.open_settings')}
-              onAction={() => Linking.openSettings()}
+              onAction={() => {
+                if (Platform.OS !== 'web' && typeof Linking.openSettings === 'function') {
+                  Linking.openSettings();
+                } else if (typeof alert !== 'undefined') {
+                  alert('Please enable microphone permissions in your browser site settings.');
+                }
+              }}
             />
           )}
 
