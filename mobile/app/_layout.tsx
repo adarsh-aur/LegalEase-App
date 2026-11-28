@@ -92,7 +92,21 @@ export default function RootLayout() {
         <Stack.Screen name="onboarding" />
         <Stack.Screen name="emergency" options={{ presentation: 'modal' }} />
         <Stack.Screen name="language" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="help/index" />
+        <Stack.Screen name="help/confirm" />
+        <Stack.Screen name="help/result" />
+        <Stack.Screen name="lawyer/index" />
+        <Stack.Screen name="lawyer/record" />
+        <Stack.Screen name="lawyer/verify" />
+        <Stack.Screen name="lawyer/brief" />
+        <Stack.Screen name="history" />
+        <Stack.Screen name="settings/index" />
         <Stack.Screen name="settings/server" />
+        <Stack.Screen name="settings/voice" />
+        <Stack.Screen name="settings/privacy" />
+        <Stack.Screen name="settings/activity" />
+        <Stack.Screen name="settings/activity-detail" />
+        <Stack.Screen name="settings/diagnostics" />
       </Stack>
     </SafeAreaProvider>
   );

@@ -1,0 +1,50 @@
+# Environment and Secrets
+.env
+.env*.local
+*.env
+
+# Dependencies
+node_modules/
+mobile/node_modules/
+.pnp
+.pnp.js
+
+# Expo & Metro
+.expo/
+mobile/.expo/
+dist/
+web-build/
+
+# Testing & Coverage
+coverage/
+*.lcov
+
+# Native Builds
+mobile/android/
+mobile/ios/
+
+# Logs and runtime
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# Python & Backend
+__pycache__/
+*.py[cod]
+*$py.class
+*.sqlite
+*.sqlite3
+data/
+manual_data/
+.venv/
+venv/
+ENV/
+
+# OS and Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
