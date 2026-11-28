@@ -10,7 +10,7 @@ import {
   PlusJakartaSans_700Bold,
 } from '@expo-google-fonts/plus-jakarta-sans';
 import * as SplashScreen from 'expo-splash-screen';
-import { theme } from '@/theme/tokens';
+import { theme, thinkTheme } from '@/theme/tokens';
 import { useSettingsStore } from '@/state/settings';
 import { useSessionStore } from '@/state/session';
 import { getHealth, getSetupStatus, getUserPreferences } from '@/api/endpoints';
@@ -80,11 +80,11 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
       <Stack
         screenOptions={{
           headerShown: false,
-          contentStyle: { backgroundColor: theme.bg },
+          contentStyle: { backgroundColor: thinkTheme.bg },
           animation: 'fade',
         }}
       >

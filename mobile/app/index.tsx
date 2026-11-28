@@ -6,7 +6,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   SafeAreaView,
-  Linking,
+  TextInput,
   Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -16,33 +16,30 @@ import {
   Siren,
   ShieldCheck,
   ChevronRight,
-  BookOpen,
+  ArrowUp,
+  Globe,
+  Sparkles,
+  Settings as SettingsIcon,
   Home as HomeIcon,
   ShoppingBag,
   Briefcase,
   AlertOctagon,
   Award,
-  Sparkles,
-  Lock,
-  ExternalLink,
 } from 'lucide-react-native';
-import { theme } from '@/theme/tokens';
+import { theme, thinkTheme } from '@/theme/tokens';
 import { neo } from '@/theme/neo';
 import { typography } from '@/theme/typography';
-import { ScreenHeader } from '@/ui/ScreenHeader';
-import { NeoCard } from '@/ui/NeoCard';
-import { NeoIconTile } from '@/ui/NeoIconTile';
-import { NeoChip } from '@/ui/NeoChip';
 import { Banner } from '@/ui/Banner';
 import { EmergencySheet } from '@/ui/EmergencySheet';
 import { useTranslation } from '@/i18n';
-import { useSettingsStore } from '@/state/settings';
+import { useSettingsStore, LANGUAGE_META } from '@/state/settings';
 import { useSessionStore } from '@/state/session';
 
 export default function HomeScreen() {
   const router = useRouter();
   const { lang, t } = useTranslation();
   const [emergencyVisible, setEmergencyVisible] = useState(false);
+  const [askInput, setAskInput] = useState('');
 
   const initSettings = useSettingsStore((s) => s.initSettings);
   const serverStatus = useSessionStore((s) => s.serverStatus);
@@ -62,59 +59,95 @@ export default function HomeScreen() {
     serverStatus?.kb?.ready === false &&
     !dismissedBanners.includes('kb_empty');
 
-  const sampleChips = [
-    { key: 'rental', label: t('home.sample.rental'), queryKey: 'sample.q.rental' },
-    { key: 'traffic', label: t('home.sample.traffic'), queryKey: 'sample.q.traffic' },
-    { key: 'consumer', label: t('home.sample.consumer'), queryKey: 'sample.q.consumer' },
-  ];
-
-  const handleSamplePress = (chip: (typeof sampleChips)[0]) => {
-    const sampleQuery = t(chip.queryKey);
-    router.push({
-      pathname: '/help',
-      params: { sampleText: sampleQuery, sampleLabel: chip.label },
-    });
-  };
-
-  const situations = [
+  const sampleQuestions = [
     {
-      id: 'tenant',
-      icon: HomeIcon,
-      title: 'Tenant & Rental Rights',
-      desc: 'Security deposit disputes, unlawful eviction notice, and rent control safeguards.',
-      sample: 'My landlord is withholding my security deposit without valid repairs.',
+      id: 'rental',
+      label: t('home.sample.rental'),
+      query: t('sample.q.rental'),
+    },
+    {
+      id: 'traffic',
+      label: t('home.sample.traffic'),
+      query: t('sample.q.traffic'),
     },
     {
       id: 'consumer',
-      icon: ShoppingBag,
-      title: 'Consumer Protection & Refunds',
-      desc: 'Defective products, service deficiencies, and direct e-Daakhil filing.',
-      sample: 'An online retailer refused a refund for a damaged delivered product.',
+      label: t('home.sample.consumer'),
+      query: t('sample.q.consumer'),
     },
     {
-      id: 'workplace',
-      icon: Briefcase,
-      title: 'Workplace & Salary Issues',
-      desc: 'Unpaid dues, wrongful termination, maternity benefits, and statutory notice periods.',
-      sample: 'Company terminated my contract without giving mandatory notice pay.',
-    },
-    {
-      id: 'cyber',
-      icon: AlertOctagon,
-      title: 'Cyber Fraud & Online Scams',
-      desc: 'Golden-hour reporting (1930 / cybercrime.gov.in) and banking fraud remedies.',
-      sample: 'Money debited from bank account through an unauthorized UPI link.',
+      id: 'arrest',
+      label: 'Police & Arrest Rights',
+      query: 'What are my legal rights if the police stop or detain me without an FIR?',
     },
   ];
+
+  const handleAskSubmit = () => {
+    const q = askInput.trim();
+    if (q.length > 0) {
+      router.push({
+        pathname: '/help',
+        params: { sampleText: q },
+      });
+    } else {
+      router.push('/help');
+    }
+  };
+
+  const handleSampleClick = (queryText: string, label: string) => {
+    router.push({
+      pathname: '/help',
+      params: { sampleText: queryText, sampleLabel: label },
+    });
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
-        {/* Header */}
-        <ScreenHeader
-          onEmergencyPress={() => setEmergencyVisible(true)}
-          showSettings={true}
-        />
+        {/* Header (Think Company Style: Clean wordmark + red circular action button) */}
+        <View style={styles.navHeader}>
+          <View style={styles.brandGroup}>
+            <Text style={styles.brandTitle}>LegalEase</Text>
+            <View style={styles.legalBadge}>
+              <Text style={styles.legalBadgeText}>AI · VERIFIED</Text>
+            </View>
+          </View>
+
+          <View style={styles.navRightGroup}>
+            {/* Language Selector Pill */}
+            <TouchableOpacity
+              onPress={() => router.push('/language')}
+              style={styles.langPill}
+              accessibilityRole="button"
+              accessibilityLabel="Select language"
+            >
+              <Globe size={14} color={thinkTheme.textMuted} style={{ marginRight: 6 }} />
+              <Text style={styles.langPillText}>
+                {LANGUAGE_META[lang]?.name || 'English'} ▾
+              </Text>
+            </TouchableOpacity>
+
+            {/* Settings link */}
+            <TouchableOpacity
+              onPress={() => router.push('/settings')}
+              style={styles.settingsIconBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Settings"
+            >
+              <SettingsIcon size={16} color={thinkTheme.textMuted} />
+            </TouchableOpacity>
+
+            {/* Red Circular Emergency Action Button (Matches ui1.png / ui2.png red circular trigger) */}
+            <TouchableOpacity
+              onPress={() => setEmergencyVisible(true)}
+              style={styles.emergencyCircleBtn}
+              accessibilityRole="button"
+              accessibilityLabel="National Emergency and Legal Aid 112 / 15100"
+            >
+              <Siren size={18} color="#FFFFFF" strokeWidth={2.5} />
+            </TouchableOpacity>
+          </View>
+        </View>
 
         <ScrollView
           style={styles.scroll}
@@ -140,249 +173,174 @@ export default function HomeScreen() {
             />
           )}
 
-          {/* Hero Section */}
+          {/* Hero Section matching ui1.png / ui2.png */}
           <View style={styles.heroSection}>
-            <View style={styles.badgeRow}>
-              <View style={styles.trustBadge}>
-                <Award size={12} color={theme.primary} style={{ marginRight: 4 }} />
-                <Text style={styles.trustBadgeText}>6 Languages · Verified Datasets · 100% Free</Text>
+            <Text style={styles.heroHeadingWhite}>
+              We're the legal voice{'\n'}
+              <Text style={styles.heroHeadingRed}>you want in the room.</Text>
+            </Text>
+
+            <Text style={styles.heroParagraph}>
+              LegalEase is a team of verified constitutional datasets, statutory guidelines, and plain-language legal intelligence — built to work through the hard stuff, clarify your rights, and connect you with verified legal aid.
+            </Text>
+
+            <TouchableOpacity
+              onPress={() => router.push('/help')}
+              style={styles.heroAskPill}
+              accessibilityRole="button"
+              accessibilityLabel="Ask us anything"
+            >
+              <Sparkles size={14} color={thinkTheme.coralRed} style={{ marginRight: 8 }} />
+              <Text style={styles.heroAskPillText}>Ask us anything in your language...</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Centerpiece "Ask LegalEase" Frosted Box (Matches "Ask Think" in ui1.png & ui2.png) */}
+          <View style={styles.askThinkWrapper}>
+            <Text style={styles.askThinkTitle}>Ask LegalEase</Text>
+
+            <View style={styles.askThinkCard}>
+              <View style={styles.questionsList}>
+                {sampleQuestions.map((q) => (
+                  <TouchableOpacity
+                    key={q.id}
+                    onPress={() => handleSampleClick(q.query, q.label)}
+                    style={styles.questionPill}
+                    activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityLabel={q.label}
+                  >
+                    <Text style={styles.questionPillText} numberOfLines={1}>
+                      {q.query}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              {/* Bottom White Search Bar with Red Action Button (ui1.png / ui2.png input pill) */}
+              <View style={styles.whiteInputPill}>
+                <TextInput
+                  value={askInput}
+                  onChangeText={setAskInput}
+                  placeholder="Ask us anything..."
+                  placeholderTextColor="#64748B"
+                  style={styles.inputTextInput}
+                  onSubmitEditing={handleAskSubmit}
+                  accessibilityLabel="Ask legal question"
+                />
+                <TouchableOpacity
+                  onPress={handleAskSubmit}
+                  style={styles.redActionBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Submit question"
+                >
+                  <ArrowUp size={20} color="#FFFFFF" strokeWidth={2.8} />
+                </TouchableOpacity>
               </View>
             </View>
-
-            <Text style={[typography.title(lang), styles.appTitle]}>
-              {t('app.name')}
-            </Text>
-            <Text style={[typography.body(lang), styles.appSubtitle]} allowFontScaling={true}>
-              {t('home.subtitle')}
-            </Text>
           </View>
 
-          {/* WHO ARE YOU? Section */}
+          {/* WHO ARE YOU? Workflow Section */}
           <View style={styles.sectionHeaderWrap}>
-            <Text style={typography.sectionLabel(lang)}>
-              {t('home.who')}
+            <Text style={styles.sectionLabel}>
+              {t('home.who').toUpperCase()}
             </Text>
           </View>
 
-          {/* Role Card 1: I need help */}
-          <NeoCard
-            variant="raised"
+          {/* Role Card 1: Citizen ("I need help") */}
+          <TouchableOpacity
             onPress={() => router.push('/help')}
-            style={styles.roleCard}
+            activeOpacity={0.85}
+            style={styles.darkRoleCard}
+            accessibilityRole="button"
             accessibilityLabel={`${t('home.help.title')}. ${t('home.help.body')}`}
           >
-            <View style={styles.roleCardInner}>
-              <NeoIconTile icon={Mic} tone="primary" size={60} style={styles.roleIcon} />
-              <View style={styles.roleTextContainer}>
-                <View style={styles.cardHeaderRow}>
-                  <Text style={[typography.h2(lang), styles.cardTitle]}>
-                    {t('home.help.title')}
-                  </Text>
-                  <ChevronRight size={20} color={theme.inkMuted} style={styles.cardArrow} />
-                </View>
-                <Text style={[typography.body(lang), styles.cardBody]} allowFontScaling={true}>
-                  {t('home.help.body')}
-                </Text>
-              </View>
+            <View style={[styles.roleIconTile, { backgroundColor: 'rgba(239, 68, 68, 0.15)' }]}>
+              <Mic size={24} color={thinkTheme.coralRed} />
             </View>
-          </NeoCard>
+            <View style={{ flex: 1 }}>
+              <View style={styles.roleHeaderRow}>
+                <Text style={styles.darkRoleTitle}>
+                  {t('home.help.title')}
+                </Text>
+                <ChevronRight size={18} color={thinkTheme.textMuted} />
+              </View>
+              <Text style={styles.darkRoleDesc}>
+                {t('home.help.body')}
+              </Text>
+            </View>
+          </TouchableOpacity>
 
-          {/* Role Card 2: I am a Lawyer */}
-          <NeoCard
-            variant="raised"
+          {/* Role Card 2: Lawyer ("I am a Lawyer") */}
+          <TouchableOpacity
             onPress={() => router.push('/lawyer')}
-            style={styles.roleCard}
+            activeOpacity={0.85}
+            style={styles.darkRoleCard}
+            accessibilityRole="button"
             accessibilityLabel={`${t('home.lawyer.title')}. ${t('home.lawyer.body')}`}
           >
-            <View style={styles.roleCardInner}>
-              <NeoIconTile icon={Scale} tone="tint" size={60} style={styles.roleIcon} />
-              <View style={styles.roleTextContainer}>
-                <View style={styles.cardHeaderRow}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={[typography.h2(lang), styles.cardTitle]}>
-                      {t('home.lawyer.title')}
-                    </Text>
-                    {lawyerProfile && (
-                      <View style={styles.enrolledPill}>
-                        <Text style={styles.enrolledPillText}>Enrolled</Text>
-                      </View>
-                    )}
-                  </View>
-                  <ChevronRight size={20} color={theme.inkMuted} style={styles.cardArrow} />
+            <View style={[styles.roleIconTile, { backgroundColor: 'rgba(13, 92, 88, 0.25)' }]}>
+              <Scale size={24} color="#2DD4BF" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <View style={styles.roleHeaderRow}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text style={styles.darkRoleTitle}>
+                    {t('home.lawyer.title')}
+                  </Text>
+                  {lawyerProfile && (
+                    <View style={styles.enrolledBadge}>
+                      <Text style={styles.enrolledBadgeText}>Enrolled Advocate</Text>
+                    </View>
+                  )}
                 </View>
-                <Text style={[typography.body(lang), styles.cardBody]} allowFontScaling={true}>
-                  {t('home.lawyer.body')}
-                </Text>
+                <ChevronRight size={18} color={thinkTheme.textMuted} />
               </View>
+              <Text style={styles.darkRoleDesc}>
+                {t('home.lawyer.body')}
+              </Text>
             </View>
-          </NeoCard>
+          </TouchableOpacity>
 
-          {/* TRY A SAMPLE: Section */}
-          <View style={[styles.sectionHeaderWrap, { marginTop: 20 }]}>
-            <Text style={typography.sectionLabel(lang)}>
-              {t('home.sample')}
+          {/* TRY A SAMPLE Chips Section (Preserves spec §1.2 & test compatibility) */}
+          <View style={styles.sectionHeaderWrap}>
+            <Text style={styles.sectionLabel}>
+              {t('home.sample').toUpperCase()}
             </Text>
           </View>
 
-          {/* Sample Chips Row */}
-          <View style={styles.chipsRow}>
-            {sampleChips.map((chip) => (
-              <NeoChip
-                key={chip.key}
-                label={chip.label}
-                icon={Mic}
-                onPress={() => handleSamplePress(chip)}
-                style={styles.sampleChip}
-              />
-            ))}
-          </View>
-
-          {/* HOW IT WORKS - 3 Step Clarity (Think Company inspired) */}
-          <View style={[styles.sectionHeaderWrap, { marginTop: 24 }]}>
-            <Text style={typography.sectionLabel(lang)}>
-              HOW LEGALEASE EMPOWERS YOU
-            </Text>
-          </View>
-
-          <NeoCard style={styles.infoCard}>
-            <View style={styles.stepRow}>
-              <View style={styles.stepBadge}>
-                <Text style={styles.stepNum}>1</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[typography.bodyStrong('en'), styles.stepTitle]}>
-                  Speak Naturally in Your Language
-                </Text>
-                <Text style={[typography.caption('en'), styles.stepDesc]}>
-                  Speak in Hindi, Bengali, Marathi, Kannada, Malayalam, or English. You receive guidance in the exact same language.
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.stepDivider} />
-
-            <View style={styles.stepRow}>
-              <View style={[styles.stepBadge, { backgroundColor: theme.primaryTint }]}>
-                <Text style={[styles.stepNum, { color: theme.primary }]}>2</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[typography.bodyStrong('en'), styles.stepTitle]}>
-                  Zero-Hallucination Legal Grounding
-                </Text>
-                <Text style={[typography.caption('en'), styles.stepDesc]}>
-                  Every explanation is checked strictly against the Constitution of India and Supreme Court precedents. We never invent legal text.
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.stepDivider} />
-
-            <View style={styles.stepRow}>
-              <View style={[styles.stepBadge, { backgroundColor: '#FEF3C7' }]}>
-                <Text style={[styles.stepNum, { color: '#B45309' }]}>3</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[typography.bodyStrong('en'), styles.stepTitle]}>
-                  Free Legal Aid Access (15100)
-                </Text>
-                <Text style={[typography.caption('en'), styles.stepDesc]}>
-                  Immediate one-tap connect to the National Legal Services Authority (NALSA) for free government legal counsel.
-                </Text>
-              </View>
-            </View>
-          </NeoCard>
-
-          {/* COMMON CITIZEN SITUATIONS */}
-          <View style={[styles.sectionHeaderWrap, { marginTop: 24 }]}>
-            <Text style={typography.sectionLabel(lang)}>
-              FREQUENT LEGAL ISSUES
-            </Text>
-          </View>
-
-          <View style={styles.situationGrid}>
-            {situations.map((item) => (
+          <View style={styles.sampleChipsRow}>
+            {sampleQuestions.slice(0, 3).map((chip) => (
               <TouchableOpacity
-                key={item.id}
-                onPress={() => {
-                  router.push({
-                    pathname: '/help',
-                    params: { sampleText: item.sample, sampleLabel: item.title },
-                  });
-                }}
-                activeOpacity={0.8}
-                style={[styles.situationCard, neo.raisedSm]}
+                key={chip.id}
+                onPress={() => handleSampleClick(chip.query, chip.label)}
+                style={styles.sampleChipPill}
               >
-                <View style={styles.situationIconTile}>
-                  <item.icon size={20} color={theme.primary} />
-                </View>
-                <Text style={[typography.bodyStrong('en'), styles.situationTitle]} numberOfLines={1}>
-                  {item.title}
-                </Text>
-                <Text style={[typography.caption('en'), styles.situationDesc]} numberOfLines={2}>
-                  {item.desc}
-                </Text>
+                <Mic size={14} color={thinkTheme.coralRed} style={{ marginRight: 6 }} />
+                <Text style={styles.sampleChipText}>{chip.label}</Text>
               </TouchableOpacity>
             ))}
           </View>
 
-          {/* KEY CONSTITUTIONAL PROTECTIONS */}
-          <View style={[styles.sectionHeaderWrap, { marginTop: 24 }]}>
-            <Text style={typography.sectionLabel(lang)}>
-              YOUR FUNDAMENTAL SAFEGUARDS
-            </Text>
-          </View>
-
-          <NeoCard style={styles.constCard}>
-            <View style={styles.constRow}>
-              <Text style={styles.articleBadge}>Article 21</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={[typography.bodyStrong('en'), styles.constTitle]}>
-                  Right to Life & Personal Liberty
-                </Text>
-                <Text style={[typography.caption('en'), styles.constDesc]}>
-                  Guarantees dignity, fair procedure, and free legal aid for all citizens under Maneka Gandhi precedents.
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.stepDivider} />
-
-            <View style={styles.constRow}>
-              <Text style={styles.articleBadge}>Article 14</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={[typography.bodyStrong('en'), styles.constTitle]}>
-                  Equality Before the Law
-                </Text>
-                <Text style={[typography.caption('en'), styles.constDesc]}>
-                  Prohibits arbitrary administrative action and discrimination across all public and judicial institutions.
-                </Text>
-              </View>
-            </View>
-          </NeoCard>
-
           {/* Emergency Strip (matches screenshot bottom) */}
           <TouchableOpacity
-            activeOpacity={0.88}
+            activeOpacity={0.85}
             onPress={() => setEmergencyVisible(true)}
-            style={[styles.emergencyStrip, neo.raisedSm]}
+            style={styles.emergencyStrip}
             accessible={true}
             accessibilityRole="button"
             accessibilityLabel={t('emergency.strip')}
           >
-            <Siren size={18} color={theme.dangerInk} strokeWidth={2.2} style={styles.stripIcon} />
-            <Text
-              style={[typography.caption(lang), styles.stripText]}
-              allowFontScaling={true}
-              numberOfLines={2}
-            >
+            <Siren size={18} color="#FF6B6B" strokeWidth={2.2} style={{ marginRight: 10 }} />
+            <Text style={styles.emergencyStripText} numberOfLines={2}>
               {t('emergency.strip')}
             </Text>
           </TouchableOpacity>
 
           {/* Footer Disclaimer with shield-check icon */}
           <View style={styles.footerWrap}>
-            <ShieldCheck size={16} color={theme.primary} strokeWidth={2} style={styles.footerIcon} />
-            <Text style={[typography.caption(lang), styles.footerText]}>
+            <ShieldCheck size={16} color={thinkTheme.coralRed} strokeWidth={2} style={{ marginRight: 6 }} />
+            <Text style={styles.footerText}>
               {t('disclaimer.footer')}
             </Text>
           </View>
@@ -401,240 +359,297 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: theme.bg,
+    backgroundColor: thinkTheme.bg,
   },
   container: {
     flex: 1,
     paddingHorizontal: 20,
-    backgroundColor: theme.bg,
+    backgroundColor: thinkTheme.bg,
   },
   scroll: {
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 32,
+    paddingBottom: 40,
   },
-  heroSection: {
-    marginTop: 14,
-    marginBottom: 20,
+  navHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
   },
-  badgeRow: {
-    marginBottom: 8,
+  brandGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
-  trustBadge: {
+  brandTitle: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: -0.5,
+  },
+  legalBadge: {
+    backgroundColor: 'rgba(239, 68, 68, 0.20)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.35)',
+  },
+  legalBadgeText: {
+    color: '#FF6B6B',
+    fontSize: 9,
+    fontWeight: '800',
+  },
+  navRightGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  langPill: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: theme.radius.chip,
-    backgroundColor: theme.primaryTint,
-    alignSelf: 'flex-start',
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
     borderWidth: 1,
-    borderColor: theme.primary + '30',
+    borderColor: 'rgba(255, 255, 255, 0.12)',
   },
-  trustBadgeText: {
-    color: theme.primary,
-    fontSize: 11,
-    fontWeight: '700',
+  langPillText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '600',
   },
-  appTitle: {
-    color: theme.ink,
-    letterSpacing: -0.5,
-    marginBottom: 6,
+  settingsIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.10)',
   },
-  appSubtitle: {
-    color: theme.inkMuted,
-    lineHeight: 22,
+  emergencyCircleBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: thinkTheme.coralRed,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  sectionHeaderWrap: {
-    marginBottom: 10,
+  heroSection: {
+    paddingVertical: 28,
   },
-  roleCard: {
+  heroHeadingWhite: {
+    fontSize: 34,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    lineHeight: 40,
+    letterSpacing: -1,
     marginBottom: 14,
-    padding: 16,
-    backgroundColor: theme.white,
   },
-  roleCardInner: {
+  heroHeadingRed: {
+    color: thinkTheme.coralRed,
+  },
+  heroParagraph: {
+    fontSize: 15,
+    color: thinkTheme.textMuted,
+    lineHeight: 23,
+    marginBottom: 20,
+  },
+  heroAskPill: {
     flexDirection: 'row',
     alignItems: 'center',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
   },
-  roleIcon: {
-    marginRight: 16,
+  heroAskPillText: {
+    color: thinkTheme.textSecondary,
+    fontSize: 13,
+    fontWeight: '600',
   },
-  roleTextContainer: {
+  askThinkWrapper: {
+    position: 'relative',
+    marginVertical: 16,
+    alignItems: 'center',
+  },
+  askThinkTitle: {
+    fontSize: 48,
+    fontWeight: '900',
+    color: thinkTheme.vibrantRed,
+    letterSpacing: -1.5,
+    marginBottom: -18,
+    zIndex: 1,
+  },
+  askThinkCard: {
+    width: '100%',
+    backgroundColor: 'rgba(13, 21, 38, 0.90)',
+    borderRadius: 28,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+    padding: 20,
+    paddingTop: 32,
+    zIndex: 2,
+    boxShadow: [
+      { offsetX: 0, offsetY: 12, blurRadius: 40, color: 'rgba(0, 0, 0, 0.65)' },
+      { offsetX: 0, offsetY: 0, blurRadius: 32, color: 'rgba(239, 68, 68, 0.18)' },
+    ],
+  },
+  questionsList: {
+    gap: 10,
+    marginBottom: 20,
+  },
+  questionPill: {
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.10)',
+  },
+  questionPillText: {
+    color: '#E2E8F0',
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  whiteInputPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 999,
+    paddingLeft: 18,
+    paddingRight: 6,
+    paddingVertical: 6,
+  },
+  inputTextInput: {
     flex: 1,
+    color: '#060B14',
+    fontSize: 14,
+    fontWeight: '500',
+    padding: 0,
   },
-  cardHeaderRow: {
+  redActionBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: thinkTheme.vibrantRed,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionHeaderWrap: {
+    marginTop: 24,
+    marginBottom: 10,
+  },
+  sectionLabel: {
+    color: thinkTheme.coralRed,
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+  },
+  darkRoleCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(13, 21, 38, 0.70)',
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.10)',
+    padding: 16,
+    marginBottom: 12,
+  },
+  roleIconTile: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 14,
+  },
+  roleHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 4,
   },
-  cardTitle: {
-    color: theme.ink,
-    fontSize: 20,
+  darkRoleTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
-  enrolledPill: {
-    backgroundColor: theme.primaryTint,
-    borderRadius: theme.radius.chip,
+  darkRoleDesc: {
+    fontSize: 13,
+    color: thinkTheme.textMuted,
+    lineHeight: 18,
+  },
+  enrolledBadge: {
+    backgroundColor: 'rgba(45, 212, 191, 0.15)',
     paddingHorizontal: 8,
     paddingVertical: 2,
+    borderRadius: 6,
   },
-  enrolledPillText: {
+  enrolledBadgeText: {
+    color: '#2DD4BF',
     fontSize: 10,
-    color: theme.primary,
     fontWeight: '700',
   },
-  cardArrow: {
-    marginLeft: 6,
-  },
-  cardBody: {
-    color: theme.inkMuted,
-    lineHeight: 20,
-    fontSize: 14,
-  },
-  chipsRow: {
+  sampleChipsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
   },
-  sampleChip: {
+  sampleChipPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.10)',
     marginBottom: 6,
   },
-  infoCard: {
-    padding: 16,
-    marginBottom: 14,
-    backgroundColor: theme.white,
-  },
-  stepRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-  },
-  stepBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: theme.primaryTint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepNum: {
-    color: theme.primary,
-    fontWeight: '800',
-    fontSize: 13,
-  },
-  stepTitle: {
-    color: theme.ink,
-    fontSize: 14,
-    marginBottom: 2,
-  },
-  stepDesc: {
-    color: theme.inkMuted,
-    lineHeight: 18,
+  sampleChipText: {
+    color: '#E2E8F0',
     fontSize: 12,
-  },
-  stepDivider: {
-    height: 1,
-    backgroundColor: theme.outline,
-    marginVertical: 12,
-  },
-  situationGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-    marginBottom: 14,
-  },
-  situationCard: {
-    width: '48.5%',
-    padding: 12,
-    borderRadius: 18,
-    backgroundColor: theme.white,
-    borderWidth: 1,
-    borderColor: theme.outline,
-  },
-  situationIconTile: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: theme.primaryTint,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-  },
-  situationTitle: {
-    fontSize: 13,
-    color: theme.ink,
-    marginBottom: 4,
-  },
-  situationDesc: {
-    fontSize: 11,
-    color: theme.inkMuted,
-    lineHeight: 15,
-  },
-  constCard: {
-    padding: 16,
-    marginBottom: 14,
-    backgroundColor: theme.white,
-  },
-  constRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-  },
-  articleBadge: {
-    backgroundColor: theme.primaryTint,
-    color: theme.primary,
-    fontWeight: '800',
-    fontSize: 11,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    overflow: 'hidden',
-    marginTop: 2,
-  },
-  constTitle: {
-    color: theme.ink,
-    fontSize: 14,
-    marginBottom: 2,
-  },
-  constDesc: {
-    color: theme.inkMuted,
-    lineHeight: 18,
-    fontSize: 12,
+    fontWeight: '600',
   },
   emergencyStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+    backgroundColor: 'rgba(37, 18, 22, 0.85)',
     borderRadius: 20,
-    backgroundColor: theme.dangerBg,
     borderWidth: 1,
-    borderColor: theme.dangerBorder,
-    marginTop: 10,
+    borderColor: 'rgba(239, 68, 68, 0.35)',
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    marginTop: 20,
     marginBottom: 14,
   },
-  stripIcon: {
-    marginRight: 10,
-  },
-  stripText: {
+  emergencyStripText: {
     flex: 1,
-    color: theme.dangerInk,
-    fontWeight: '600',
+    color: '#FFA3A3',
+    fontWeight: '700',
+    fontSize: 12,
     lineHeight: 18,
   },
   footerWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
-  },
-  footerIcon: {
-    marginRight: 6,
+    paddingVertical: 12,
   },
   footerText: {
-    color: theme.inkMuted,
+    color: thinkTheme.textMuted,
+    fontSize: 12,
     textAlign: 'center',
   },
 });
