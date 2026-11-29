@@ -1,0 +1,15 @@
+# LegalEase — Voice-First Multilingual Legal Aid App
+# Docker Compose configuration for hackathon evaluation and deployment
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: legalease-web
+    ports:
+      - "${PORT:-3000}:80"
+    environment:
+      - PORT=80
+      - EXPO_PUBLIC_API_BASE_URL=${EXPO_PUBLIC_API_BASE_URL:-http://localhost:8000}
+    restart: unless-stopped

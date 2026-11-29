@@ -35,6 +35,7 @@ import { NeoIconTile } from '@/ui/NeoIconTile';
 import { NeoChip } from '@/ui/NeoChip';
 import { Banner } from '@/ui/Banner';
 import { EmergencySheet } from '@/ui/EmergencySheet';
+import { LegalBackground } from '@/ui/LegalBackground';
 import { useTranslation } from '@/i18n';
 import { useSettingsStore } from '@/state/settings';
 import { useSessionStore } from '@/state/session';
@@ -80,37 +81,38 @@ export default function HomeScreen() {
     {
       id: 'tenant',
       icon: HomeIcon,
-      title: 'Tenant & Rental Rights',
-      desc: 'Security deposit disputes, unlawful eviction notice, and rent control safeguards.',
+      title: t('home.issues.tenant.title' as any),
+      desc: t('home.issues.tenant.desc' as any),
       sample: 'My landlord is withholding my security deposit without valid repairs.',
     },
     {
       id: 'consumer',
       icon: ShoppingBag,
-      title: 'Consumer Protection & Refunds',
-      desc: 'Defective products, service deficiencies, and direct e-Daakhil filing.',
+      title: t('home.issues.consumer.title' as any),
+      desc: t('home.issues.consumer.desc' as any),
       sample: 'An online retailer refused a refund for a damaged delivered product.',
     },
     {
       id: 'workplace',
       icon: Briefcase,
-      title: 'Workplace & Salary Issues',
-      desc: 'Unpaid dues, wrongful termination, maternity benefits, and statutory notice periods.',
+      title: t('home.issues.workplace.title' as any),
+      desc: t('home.issues.workplace.desc' as any),
       sample: 'Company terminated my contract without giving mandatory notice pay.',
     },
     {
       id: 'cyber',
       icon: AlertOctagon,
-      title: 'Cyber Fraud & Online Scams',
-      desc: 'Golden-hour reporting (1930 / cybercrime.gov.in) and banking fraud remedies.',
+      title: t('home.issues.cyber.title' as any),
+      desc: t('home.issues.cyber.desc' as any),
       sample: 'Money debited from bank account through an unauthorized UPI link.',
     },
   ];
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <View style={styles.container}>
-        {/* Header */}
+      <LegalBackground>
+        <View style={styles.container}>
+          {/* Header */}
         <ScreenHeader
           onEmergencyPress={() => setEmergencyVisible(true)}
           showSettings={true}
@@ -145,7 +147,7 @@ export default function HomeScreen() {
             <View style={styles.badgeRow}>
               <View style={styles.trustBadge}>
                 <Award size={12} color={theme.primary} style={{ marginRight: 4 }} />
-                <Text style={styles.trustBadgeText}>6 Languages · Verified Datasets · 100% Free</Text>
+                <Text style={styles.trustBadgeText}>{t('home.trust_badge' as any)}</Text>
               </View>
             </View>
 
@@ -240,7 +242,7 @@ export default function HomeScreen() {
           {/* HOW IT WORKS - 3 Step Clarity (Think Company inspired) */}
           <View style={[styles.sectionHeaderWrap, { marginTop: 24 }]}>
             <Text style={typography.sectionLabel(lang)}>
-              HOW LEGALEASE EMPOWERS YOU
+              {t('home.empower.title' as any)}
             </Text>
           </View>
 
@@ -250,11 +252,11 @@ export default function HomeScreen() {
                 <Text style={styles.stepNum}>1</Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[typography.bodyStrong('en'), styles.stepTitle]}>
-                  Speak Naturally in Your Language
+                <Text style={[typography.bodyStrong(lang), styles.stepTitle]}>
+                  {t('home.empower.s1.title' as any)}
                 </Text>
-                <Text style={[typography.caption('en'), styles.stepDesc]}>
-                  Speak in Hindi, Bengali, Marathi, Kannada, Malayalam, or English. You receive guidance in the exact same language.
+                <Text style={[typography.caption(lang), styles.stepDesc]}>
+                  {t('home.empower.s1.desc' as any)}
                 </Text>
               </View>
             </View>
@@ -266,11 +268,11 @@ export default function HomeScreen() {
                 <Text style={[styles.stepNum, { color: theme.primary }]}>2</Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[typography.bodyStrong('en'), styles.stepTitle]}>
-                  Zero-Hallucination Legal Grounding
+                <Text style={[typography.bodyStrong(lang), styles.stepTitle]}>
+                  {t('home.empower.s2.title' as any)}
                 </Text>
-                <Text style={[typography.caption('en'), styles.stepDesc]}>
-                  Every explanation is checked strictly against the Constitution of India and Supreme Court precedents. We never invent legal text.
+                <Text style={[typography.caption(lang), styles.stepDesc]}>
+                  {t('home.empower.s2.desc' as any)}
                 </Text>
               </View>
             </View>
@@ -282,11 +284,11 @@ export default function HomeScreen() {
                 <Text style={[styles.stepNum, { color: '#B45309' }]}>3</Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[typography.bodyStrong('en'), styles.stepTitle]}>
-                  Free Legal Aid Access (15100)
+                <Text style={[typography.bodyStrong(lang), styles.stepTitle]}>
+                  {t('home.empower.s3.title' as any)}
                 </Text>
-                <Text style={[typography.caption('en'), styles.stepDesc]}>
-                  Immediate one-tap connect to the National Legal Services Authority (NALSA) for free government legal counsel.
+                <Text style={[typography.caption(lang), styles.stepDesc]}>
+                  {t('home.empower.s3.desc' as any)}
                 </Text>
               </View>
             </View>
@@ -295,7 +297,7 @@ export default function HomeScreen() {
           {/* COMMON CITIZEN SITUATIONS */}
           <View style={[styles.sectionHeaderWrap, { marginTop: 24 }]}>
             <Text style={typography.sectionLabel(lang)}>
-              FREQUENT LEGAL ISSUES
+              {t('home.issues.title' as any)}
             </Text>
           </View>
 
@@ -315,10 +317,10 @@ export default function HomeScreen() {
                 <View style={styles.situationIconTile}>
                   <item.icon size={20} color={theme.primary} />
                 </View>
-                <Text style={[typography.bodyStrong('en'), styles.situationTitle]} numberOfLines={1}>
+                <Text style={[typography.bodyStrong(lang), styles.situationTitle]} numberOfLines={1}>
                   {item.title}
                 </Text>
-                <Text style={[typography.caption('en'), styles.situationDesc]} numberOfLines={2}>
+                <Text style={[typography.caption(lang), styles.situationDesc]} numberOfLines={2}>
                   {item.desc}
                 </Text>
               </TouchableOpacity>
@@ -328,19 +330,19 @@ export default function HomeScreen() {
           {/* KEY CONSTITUTIONAL PROTECTIONS */}
           <View style={[styles.sectionHeaderWrap, { marginTop: 24 }]}>
             <Text style={typography.sectionLabel(lang)}>
-              YOUR FUNDAMENTAL SAFEGUARDS
+              {t('home.safeguards.title' as any)}
             </Text>
           </View>
 
           <NeoCard style={styles.constCard}>
             <View style={styles.constRow}>
-              <Text style={styles.articleBadge}>Article 21</Text>
+              <Text style={styles.articleBadge}>{t('home.safeguards.art21.badge' as any)}</Text>
               <View style={{ flex: 1 }}>
-                <Text style={[typography.bodyStrong('en'), styles.constTitle]}>
-                  Right to Life & Personal Liberty
+                <Text style={[typography.bodyStrong(lang), styles.constTitle]}>
+                  {t('home.safeguards.art21.title' as any)}
                 </Text>
-                <Text style={[typography.caption('en'), styles.constDesc]}>
-                  Guarantees dignity, fair procedure, and free legal aid for all citizens under Maneka Gandhi precedents.
+                <Text style={[typography.caption(lang), styles.constDesc]}>
+                  {t('home.safeguards.art21.desc' as any)}
                 </Text>
               </View>
             </View>
@@ -348,13 +350,13 @@ export default function HomeScreen() {
             <View style={styles.stepDivider} />
 
             <View style={styles.constRow}>
-              <Text style={styles.articleBadge}>Article 14</Text>
+              <Text style={styles.articleBadge}>{t('home.safeguards.art14.badge' as any)}</Text>
               <View style={{ flex: 1 }}>
-                <Text style={[typography.bodyStrong('en'), styles.constTitle]}>
-                  Equality Before the Law
+                <Text style={[typography.bodyStrong(lang), styles.constTitle]}>
+                  {t('home.safeguards.art14.title' as any)}
                 </Text>
-                <Text style={[typography.caption('en'), styles.constDesc]}>
-                  Prohibits arbitrary administrative action and discrimination across all public and judicial institutions.
+                <Text style={[typography.caption(lang), styles.constDesc]}>
+                  {t('home.safeguards.art14.desc' as any)}
                 </Text>
               </View>
             </View>
@@ -393,7 +395,8 @@ export default function HomeScreen() {
           visible={emergencyVisible}
           onClose={() => setEmergencyVisible(false)}
         />
-      </View>
+        </View>
+      </LegalBackground>
     </SafeAreaView>
   );
 }
