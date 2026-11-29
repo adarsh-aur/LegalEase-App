@@ -48,3 +48,9 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+
+# Local Frontend Specifications (not tracked on GitHub)
+FRONTEND_SPECIFICATION.md
+FRONTEND_ARCHITECTURE.md
+*SPECIFICATION.md
+
