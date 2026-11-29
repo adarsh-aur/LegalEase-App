@@ -65,15 +65,20 @@ export default function RootLayout() {
   const themeMode = useSettingsStore((s) => s.themeMode);
   const isDark = themeMode === 'dark';
 
+  const hasRedirectedRef = React.useRef(false);
+
   useEffect(() => {
     if (fontsLoaded && ready) {
       SplashScreen.hideAsync().catch(() => {});
 
-      // Requirement: Every time the app opens, it starts on the landing page (/onboarding)
-      // with the logo, name, motto, and "Continue to LegalEase"
-      const inOnboarding = segments[0] === 'onboarding';
-      if (!inOnboarding) {
-        router.replace('/onboarding');
+      // On initial app launch only: direct user to the landing page (/onboarding) once.
+      // Once on onboarding, user clicks "Continue to LegalEase" -> routes to '/' (main page).
+      if (!hasRedirectedRef.current) {
+        hasRedirectedRef.current = true;
+        const inOnboarding = segments[0] === 'onboarding';
+        if (!inOnboarding) {
+          router.replace('/onboarding');
+        }
       }
     }
   }, [fontsLoaded, ready, segments, router]);

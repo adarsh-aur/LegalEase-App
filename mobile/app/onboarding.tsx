@@ -88,9 +88,7 @@ export default function LandingOnboardingScreen() {
     setSubmitting(true);
     try {
       await setUiLang(selectedLang);
-      if (!onboardingDone) {
-        await setOnboardingDone(true);
-      }
+      await setOnboardingDone(true);
 
       // Sync to server if available
       if (userId) {
@@ -99,9 +97,11 @@ export default function LandingOnboardingScreen() {
           default_lang: selectedLang,
         }).catch(() => {});
       }
+    } catch (e) {
+      // Non-blocking
     } finally {
       setSubmitting(false);
-      router.replace('/');
+      router.push('/');
     }
   };
 
@@ -146,133 +146,111 @@ export default function LandingOnboardingScreen() {
               </View>
             </View>
 
-            {/* If first time (or onboarding not yet configured), show full permission & language selector */}
-            {!onboardingDone ? (
-              <>
-                {/* Step 1: Choose Language */}
-                <View style={styles.section}>
-                  <Text style={[typography.sectionLabel(selectedLang), styles.sectionTitle, isDark && { color: '#2DD4BF' }]}>
-                    1. CHOOSE YOUR PREFERRED LANGUAGE
-                  </Text>
-                  <View style={styles.langGrid}>
-                    {languages.map((l) => {
-                      const isSel = l === selectedLang;
-                      const meta = LANGUAGE_META[l];
-                      return (
-                        <TouchableOpacity
-                          key={l}
-                          onPress={() => handleSelectLang(l)}
+            {/* Language Selection Section */}
+            <View style={styles.section}>
+              <Text style={[typography.sectionLabel(selectedLang), styles.sectionTitle, isDark && { color: '#2DD4BF' }]}>
+                1. CHOOSE YOUR LANGUAGE
+              </Text>
+              <View style={styles.langGrid}>
+                {languages.map((l) => {
+                  const isSel = l === selectedLang;
+                  const meta = LANGUAGE_META[l];
+                  return (
+                    <TouchableOpacity
+                      key={l}
+                      onPress={() => handleSelectLang(l)}
+                      style={[
+                        styles.langBtn,
+                        isDark && styles.langBtnDark,
+                        isSel ? [styles.langBtnSelected, isDark && styles.langBtnSelectedDark] : neo.raisedSm,
+                      ]}
+                      accessible={true}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isSel }}
+                    >
+                      <Text style={styles.flag}>{meta.flag}</Text>
+                      <View style={{ flex: 1 }}>
+                        <Text
                           style={[
-                            styles.langBtn,
-                            isDark && styles.langBtnDark,
-                            isSel ? [styles.langBtnSelected, isDark && styles.langBtnSelectedDark] : neo.raisedSm,
+                            typography.bodyStrong(l),
+                            styles.langText,
+                            isDark && { color: '#F8FAFC' },
+                            isSel && { color: isDark ? '#2DD4BF' : theme.primary },
                           ]}
-                          accessible={true}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected: isSel }}
                         >
-                          <Text style={styles.flag}>{meta.flag}</Text>
-                          <View style={{ flex: 1 }}>
-                            <Text
-                              style={[
-                                typography.bodyStrong(l),
-                                styles.langText,
-                                isDark && { color: '#F8FAFC' },
-                                isSel && { color: isDark ? '#2DD4BF' : theme.primary },
-                              ]}
-                            >
-                              {meta.nativeName}
-                            </Text>
-                            <Text style={[styles.langSub, isDark && { color: '#94A3B8' }]}>{meta.name}</Text>
-                          </View>
-                          {isSel && <Check size={18} color={isDark ? '#2DD4BF' : theme.primary} strokeWidth={2.5} />}
-                        </TouchableOpacity>
-                      );
-                    })}
+                          {meta.nativeName}
+                        </Text>
+                        <Text style={[styles.langSub, isDark && { color: '#94A3B8' }]}>{meta.name}</Text>
+                      </View>
+                      {isSel && <Check size={18} color={isDark ? '#2DD4BF' : theme.primary} strokeWidth={2.5} />}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* Permissions Section (Microphone & Documents) */}
+            <View style={styles.section}>
+              <Text style={[typography.sectionLabel(selectedLang), styles.sectionTitle, isDark && { color: '#2DD4BF' }]}>
+                2. ESSENTIAL ACCESS PERMISSIONS
+              </Text>
+
+              {/* Mic Permission */}
+              <NeoCard style={[styles.permCard, isDark && styles.cardDark]}>
+                <View style={styles.permRow}>
+                  <View style={[styles.permIconTile, isDark && styles.permIconTileDark, micGranted ? styles.permIconGranted : {}]}>
+                    <Mic size={22} color={micGranted ? (isDark ? '#2DD4BF' : theme.primary) : (isDark ? '#F8FAFC' : theme.ink)} />
                   </View>
-                </View>
-
-                {/* Step 2: Permissions */}
-                <View style={styles.section}>
-                  <Text style={[typography.sectionLabel(selectedLang), styles.sectionTitle, isDark && { color: '#2DD4BF' }]}>
-                    2. ESSENTIAL ACCESS PERMISSIONS
-                  </Text>
-
-                  {/* Mic Permission */}
-                  <NeoCard style={[styles.permCard, isDark && styles.cardDark]}>
-                    <View style={styles.permRow}>
-                      <View style={[styles.permIconTile, isDark && styles.permIconTileDark, micGranted ? styles.permIconGranted : {}]}>
-                        <Mic size={22} color={micGranted ? (isDark ? '#2DD4BF' : theme.primary) : (isDark ? '#F8FAFC' : theme.ink)} />
-                      </View>
-                      <View style={{ flex: 1, paddingHorizontal: 10 }}>
-                        <Text style={[typography.bodyStrong(selectedLang), styles.permTitle, isDark && { color: '#F8FAFC' }]}>
-                          Microphone Permission
-                        </Text>
-                        <Text style={[typography.caption(selectedLang), styles.permDesc, isDark && { color: '#94A3B8' }]}>
-                          Speak questions in your language hands-free without typing.
-                        </Text>
-                      </View>
-                      <TouchableOpacity
-                        onPress={handleRequestMic}
-                        style={[
-                          styles.grantBtn,
-                          micGranted ? styles.grantBtnDone : styles.grantBtnPending,
-                        ]}
-                      >
-                        <Text style={[styles.grantBtnText, micGranted ? styles.grantBtnDoneText : {}]}>
-                          {micGranted ? 'Allowed' : 'Allow'}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                  </NeoCard>
-
-                  {/* Document Permission */}
-                  <NeoCard style={[styles.permCard, isDark && styles.cardDark, { marginTop: 10 }]}>
-                    <View style={styles.permRow}>
-                      <View style={[styles.permIconTile, isDark && styles.permIconTileDark, fileGranted ? styles.permIconGranted : {}]}>
-                        <FolderOpen size={22} color={fileGranted ? (isDark ? '#2DD4BF' : theme.primary) : (isDark ? '#F8FAFC' : theme.ink)} />
-                      </View>
-                      <View style={{ flex: 1, paddingHorizontal: 10 }}>
-                        <Text style={[typography.bodyStrong(selectedLang), styles.permTitle, isDark && { color: '#F8FAFC' }]}>
-                          File & Receipt Access
-                        </Text>
-                        <Text style={[typography.caption(selectedLang), styles.permDesc, isDark && { color: '#94A3B8' }]}>
-                          Download verified legal receipts and export court briefs.
-                        </Text>
-                      </View>
-                      <TouchableOpacity
-                        onPress={handleRequestFile}
-                        style={[
-                          styles.grantBtn,
-                          fileGranted ? styles.grantBtnDone : styles.grantBtnPending,
-                        ]}
-                      >
-                        <Text style={[styles.grantBtnText, fileGranted ? styles.grantBtnDoneText : {}]}>
-                          {fileGranted ? 'Allowed' : 'Allow'}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                  </NeoCard>
-                </View>
-              </>
-            ) : (
-              /* Returning Citizen / Landing View: Clean, dignified gateway */
-              <View style={styles.returnSection}>
-                <NeoCard style={[styles.welcomeCard, isDark && styles.cardDark]}>
-                  <Text style={[typography.bodyStrong(selectedLang), styles.welcomeCardTitle, isDark && { color: '#F8FAFC' }]}>
-                    Ready to Assist You
-                  </Text>
-                  <Text style={[typography.body(selectedLang), styles.welcomeCardBody, isDark && { color: '#94A3B8' }]}>
-                    Your voice-first legal guardian is prepared. Speak your legal matter in {LANGUAGE_META[selectedLang]?.nativeName || 'your language'} or access verified legal precedents.
-                  </Text>
-                  <View style={styles.quickLangRow}>
-                    <Text style={[typography.caption(selectedLang), { color: isDark ? '#94A3B8' : theme.inkMuted }]}>
-                      Current language: <Text style={{ fontWeight: '700', color: isDark ? '#2DD4BF' : theme.primary }}>{LANGUAGE_META[selectedLang]?.nativeName}</Text>
+                  <View style={{ flex: 1, paddingHorizontal: 10 }}>
+                    <Text style={[typography.bodyStrong(selectedLang), styles.permTitle, isDark && { color: '#F8FAFC' }]}>
+                      Microphone Permission
+                    </Text>
+                    <Text style={[typography.caption(selectedLang), styles.permDesc, isDark && { color: '#94A3B8' }]}>
+                      Speak questions in your language hands-free without typing.
                     </Text>
                   </View>
-                </NeoCard>
-              </View>
-            )}
+                  <TouchableOpacity
+                    onPress={handleRequestMic}
+                    style={[
+                      styles.grantBtn,
+                      micGranted ? styles.grantBtnDone : styles.grantBtnPending,
+                    ]}
+                  >
+                    <Text style={[styles.grantBtnText, micGranted ? styles.grantBtnDoneText : {}]}>
+                      {micGranted ? 'Allowed' : 'Allow'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </NeoCard>
+
+              {/* Document Permission */}
+              <NeoCard style={[styles.permCard, isDark && styles.cardDark, { marginTop: 10 }]}>
+                <View style={styles.permRow}>
+                  <View style={[styles.permIconTile, isDark && styles.permIconTileDark, fileGranted ? styles.permIconGranted : {}]}>
+                    <FolderOpen size={22} color={fileGranted ? (isDark ? '#2DD4BF' : theme.primary) : (isDark ? '#F8FAFC' : theme.ink)} />
+                  </View>
+                  <View style={{ flex: 1, paddingHorizontal: 10 }}>
+                    <Text style={[typography.bodyStrong(selectedLang), styles.permTitle, isDark && { color: '#F8FAFC' }]}>
+                      File & Document Access
+                    </Text>
+                    <Text style={[typography.caption(selectedLang), styles.permDesc, isDark && { color: '#94A3B8' }]}>
+                      Download verified legal receipts and export court briefs.
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={handleRequestFile}
+                    style={[
+                      styles.grantBtn,
+                      fileGranted ? styles.grantBtnDone : styles.grantBtnPending,
+                    ]}
+                  >
+                    <Text style={[styles.grantBtnText, fileGranted ? styles.grantBtnDoneText : {}]}>
+                      {fileGranted ? 'Allowed' : 'Allow'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </NeoCard>
+            </View>
 
             {/* Privacy Guarantee Footer */}
             <View style={styles.privacyNote}>
