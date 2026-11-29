@@ -26,8 +26,8 @@ import {
   Lock,
   ExternalLink,
 } from 'lucide-react-native';
-import { theme } from '@/theme/tokens';
-import { neo } from '@/theme/neo';
+import { theme, darkTheme, lightTheme } from '@/theme/tokens';
+import { getNeoStyles } from '@/theme/neo';
 import { typography } from '@/theme/typography';
 import { ScreenHeader } from '@/ui/ScreenHeader';
 import { NeoCard } from '@/ui/NeoCard';
@@ -47,6 +47,10 @@ export default function HomeScreen() {
   const [emergencyVisible, setEmergencyVisible] = useState(false);
 
   const initSettings = useSettingsStore((s) => s.initSettings);
+  const themeMode = useSettingsStore((s) => s.themeMode);
+  const isDark = themeMode === 'dark';
+  const currentTokens = isDark ? darkTheme : lightTheme;
+  const neoStyles = getNeoStyles(isDark);
   const serverStatus = useSessionStore((s) => s.serverStatus);
   const dismissedBanners = useSessionStore((s) => s.dismissedBanners);
   const dismissBanner = useSessionStore((s) => s.dismissBanner);
@@ -110,9 +114,9 @@ export default function HomeScreen() {
   ];
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: currentTokens.bg }]}>
       <LegalBackground>
-        <View style={styles.container}>
+        <View style={[styles.container, { backgroundColor: currentTokens.bg }]}>
           {/* Header */}
         <ScreenHeader
           onEmergencyPress={() => setEmergencyVisible(true)}
@@ -146,18 +150,50 @@ export default function HomeScreen() {
           {/* Hero Section */}
           <View style={styles.heroSection}>
             <View style={styles.heroRow}>
-              <LegalEaseLogo size={52} />
+              <LegalEaseLogo size={52} variant={isDark ? 'dark' : 'brand'} />
               <View style={{ marginLeft: 14, flex: 1 }}>
-                <View style={styles.trustBadge}>
-                  <Award size={12} color={theme.primary} style={{ marginRight: 4 }} />
-                  <Text style={styles.trustBadgeText}>{t('home.trust_badge' as any)}</Text>
+                <View
+                  style={[
+                    styles.trustBadge,
+                    {
+                      backgroundColor: isDark ? '#134E4A' : currentTokens.primaryTint,
+                      borderColor: isDark ? '#2DD4BF40' : currentTokens.primary + '30',
+                    },
+                  ]}
+                >
+                  <Award
+                    size={12}
+                    color={isDark ? '#2DD4BF' : currentTokens.primary}
+                    style={{ marginRight: 4 }}
+                  />
+                  <Text
+                    style={[
+                      styles.trustBadgeText,
+                      { color: isDark ? '#2DD4BF' : currentTokens.primary },
+                    ]}
+                  >
+                    {t('home.trust_badge' as any)}
+                  </Text>
                 </View>
-                <Text style={[typography.title(lang), styles.appTitle]}>
+                <Text
+                  style={[
+                    typography.title(lang),
+                    styles.appTitle,
+                    { color: currentTokens.ink },
+                  ]}
+                >
                   {t('app.name')}
                 </Text>
               </View>
             </View>
-            <Text style={[typography.body(lang), styles.appSubtitle]} allowFontScaling={true}>
+            <Text
+              style={[
+                typography.body(lang),
+                styles.appSubtitle,
+                { color: currentTokens.inkMuted },
+              ]}
+              allowFontScaling={true}
+            >
               {t('home.subtitle')}
             </Text>
           </View>
@@ -180,12 +216,25 @@ export default function HomeScreen() {
               <NeoIconTile icon={Mic} tone="primary" size={60} style={styles.roleIcon} />
               <View style={styles.roleTextContainer}>
                 <View style={styles.cardHeaderRow}>
-                  <Text style={[typography.h2(lang), styles.cardTitle]}>
+                  <Text
+                    style={[
+                      typography.h2(lang),
+                      styles.cardTitle,
+                      { color: currentTokens.ink },
+                    ]}
+                  >
                     {t('home.help.title')}
                   </Text>
-                  <ChevronRight size={20} color={theme.inkMuted} style={styles.cardArrow} />
+                  <ChevronRight size={20} color={currentTokens.inkMuted} style={styles.cardArrow} />
                 </View>
-                <Text style={[typography.body(lang), styles.cardBody]} allowFontScaling={true}>
+                <Text
+                  style={[
+                    typography.body(lang),
+                    styles.cardBody,
+                    { color: currentTokens.inkMuted },
+                  ]}
+                  allowFontScaling={true}
+                >
                   {t('home.help.body')}
                 </Text>
               </View>
@@ -204,18 +253,45 @@ export default function HomeScreen() {
               <View style={styles.roleTextContainer}>
                 <View style={styles.cardHeaderRow}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={[typography.h2(lang), styles.cardTitle]}>
+                    <Text
+                      style={[
+                        typography.h2(lang),
+                        styles.cardTitle,
+                        { color: currentTokens.ink },
+                      ]}
+                    >
                       {t('home.lawyer.title')}
                     </Text>
                     {lawyerProfile && (
-                      <View style={styles.enrolledPill}>
-                        <Text style={styles.enrolledPillText}>Enrolled</Text>
+                      <View
+                        style={[
+                          styles.enrolledPill,
+                          {
+                            backgroundColor: isDark ? '#134E4A' : currentTokens.primaryTint,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.enrolledPillText,
+                            { color: isDark ? '#2DD4BF' : currentTokens.primary },
+                          ]}
+                        >
+                          Enrolled
+                        </Text>
                       </View>
                     )}
                   </View>
-                  <ChevronRight size={20} color={theme.inkMuted} style={styles.cardArrow} />
+                  <ChevronRight size={20} color={currentTokens.inkMuted} style={styles.cardArrow} />
                 </View>
-                <Text style={[typography.body(lang), styles.cardBody]} allowFontScaling={true}>
+                <Text
+                  style={[
+                    typography.body(lang),
+                    styles.cardBody,
+                    { color: currentTokens.inkMuted },
+                  ]}
+                  allowFontScaling={true}
+                >
                   {t('home.lawyer.body')}
                 </Text>
               </View>
@@ -251,46 +327,134 @@ export default function HomeScreen() {
 
           <NeoCard style={styles.infoCard}>
             <View style={styles.stepRow}>
-              <View style={styles.stepBadge}>
-                <Text style={styles.stepNum}>1</Text>
+              <View
+                style={[
+                  styles.stepBadge,
+                  {
+                    backgroundColor: isDark ? '#134E4A' : currentTokens.primaryTint,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.stepNum,
+                    { color: isDark ? '#2DD4BF' : currentTokens.primary },
+                  ]}
+                >
+                  1
+                </Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[typography.bodyStrong(lang), styles.stepTitle]}>
+                <Text
+                  style={[
+                    typography.bodyStrong(lang),
+                    styles.stepTitle,
+                    { color: currentTokens.ink },
+                  ]}
+                >
                   {t('home.empower.s1.title' as any)}
                 </Text>
-                <Text style={[typography.caption(lang), styles.stepDesc]}>
+                <Text
+                  style={[
+                    typography.caption(lang),
+                    styles.stepDesc,
+                    { color: currentTokens.inkMuted },
+                  ]}
+                >
                   {t('home.empower.s1.desc' as any)}
                 </Text>
               </View>
             </View>
 
-            <View style={styles.stepDivider} />
+            <View
+              style={[
+                styles.stepDivider,
+                { backgroundColor: currentTokens.outline },
+              ]}
+            />
 
             <View style={styles.stepRow}>
-              <View style={[styles.stepBadge, { backgroundColor: theme.primaryTint }]}>
-                <Text style={[styles.stepNum, { color: theme.primary }]}>2</Text>
+              <View
+                style={[
+                  styles.stepBadge,
+                  {
+                    backgroundColor: isDark ? '#134E4A' : currentTokens.primaryTint,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.stepNum,
+                    { color: isDark ? '#2DD4BF' : currentTokens.primary },
+                  ]}
+                >
+                  2
+                </Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[typography.bodyStrong(lang), styles.stepTitle]}>
+                <Text
+                  style={[
+                    typography.bodyStrong(lang),
+                    styles.stepTitle,
+                    { color: currentTokens.ink },
+                  ]}
+                >
                   {t('home.empower.s2.title' as any)}
                 </Text>
-                <Text style={[typography.caption(lang), styles.stepDesc]}>
+                <Text
+                  style={[
+                    typography.caption(lang),
+                    styles.stepDesc,
+                    { color: currentTokens.inkMuted },
+                  ]}
+                >
                   {t('home.empower.s2.desc' as any)}
                 </Text>
               </View>
             </View>
 
-            <View style={styles.stepDivider} />
+            <View
+              style={[
+                styles.stepDivider,
+                { backgroundColor: currentTokens.outline },
+              ]}
+            />
 
             <View style={styles.stepRow}>
-              <View style={[styles.stepBadge, { backgroundColor: '#FEF3C7' }]}>
-                <Text style={[styles.stepNum, { color: '#B45309' }]}>3</Text>
+              <View
+                style={[
+                  styles.stepBadge,
+                  {
+                    backgroundColor: isDark ? '#382405' : '#FEF3C7',
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.stepNum,
+                    { color: isDark ? '#F59E0B' : '#B45309' },
+                  ]}
+                >
+                  3
+                </Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[typography.bodyStrong(lang), styles.stepTitle]}>
+                <Text
+                  style={[
+                    typography.bodyStrong(lang),
+                    styles.stepTitle,
+                    { color: currentTokens.ink },
+                  ]}
+                >
                   {t('home.empower.s3.title' as any)}
                 </Text>
-                <Text style={[typography.caption(lang), styles.stepDesc]}>
+                <Text
+                  style={[
+                    typography.caption(lang),
+                    styles.stepDesc,
+                    { color: currentTokens.inkMuted },
+                  ]}
+                >
                   {t('home.empower.s3.desc' as any)}
                 </Text>
               </View>
@@ -315,15 +479,43 @@ export default function HomeScreen() {
                   });
                 }}
                 activeOpacity={0.8}
-                style={[styles.situationCard, neo.raisedSm]}
+                style={[
+                  styles.situationCard,
+                  neoStyles.raisedSm,
+                  {
+                    backgroundColor: currentTokens.cardSurface,
+                    borderColor: currentTokens.outline,
+                  },
+                ]}
               >
-                <View style={styles.situationIconTile}>
-                  <item.icon size={20} color={theme.primary} />
+                <View
+                  style={[
+                    styles.situationIconTile,
+                    {
+                      backgroundColor: isDark ? '#134E4A' : currentTokens.primaryTint,
+                    },
+                  ]}
+                >
+                  <item.icon size={20} color={isDark ? '#2DD4BF' : currentTokens.primary} />
                 </View>
-                <Text style={[typography.bodyStrong(lang), styles.situationTitle]} numberOfLines={1}>
+                <Text
+                  style={[
+                    typography.bodyStrong(lang),
+                    styles.situationTitle,
+                    { color: currentTokens.ink },
+                  ]}
+                  numberOfLines={1}
+                >
                   {item.title}
                 </Text>
-                <Text style={[typography.caption(lang), styles.situationDesc]} numberOfLines={2}>
+                <Text
+                  style={[
+                    typography.caption(lang),
+                    styles.situationDesc,
+                    { color: currentTokens.inkMuted },
+                  ]}
+                  numberOfLines={2}
+                >
                   {item.desc}
                 </Text>
               </TouchableOpacity>
@@ -339,26 +531,75 @@ export default function HomeScreen() {
 
           <NeoCard style={styles.constCard}>
             <View style={styles.constRow}>
-              <Text style={styles.articleBadge}>{t('home.safeguards.art21.badge' as any)}</Text>
+              <Text
+                style={[
+                  styles.articleBadge,
+                  {
+                    backgroundColor: isDark ? '#134E4A' : currentTokens.primaryTint,
+                    color: isDark ? '#2DD4BF' : currentTokens.primary,
+                  },
+                ]}
+              >
+                {t('home.safeguards.art21.badge' as any)}
+              </Text>
               <View style={{ flex: 1 }}>
-                <Text style={[typography.bodyStrong(lang), styles.constTitle]}>
+                <Text
+                  style={[
+                    typography.bodyStrong(lang),
+                    styles.constTitle,
+                    { color: currentTokens.ink },
+                  ]}
+                >
                   {t('home.safeguards.art21.title' as any)}
                 </Text>
-                <Text style={[typography.caption(lang), styles.constDesc]}>
+                <Text
+                  style={[
+                    typography.caption(lang),
+                    styles.constDesc,
+                    { color: currentTokens.inkMuted },
+                  ]}
+                >
                   {t('home.safeguards.art21.desc' as any)}
                 </Text>
               </View>
             </View>
 
-            <View style={styles.stepDivider} />
+            <View
+              style={[
+                styles.stepDivider,
+                { backgroundColor: currentTokens.outline },
+              ]}
+            />
 
             <View style={styles.constRow}>
-              <Text style={styles.articleBadge}>{t('home.safeguards.art14.badge' as any)}</Text>
+              <Text
+                style={[
+                  styles.articleBadge,
+                  {
+                    backgroundColor: isDark ? '#134E4A' : currentTokens.primaryTint,
+                    color: isDark ? '#2DD4BF' : currentTokens.primary,
+                  },
+                ]}
+              >
+                {t('home.safeguards.art14.badge' as any)}
+              </Text>
               <View style={{ flex: 1 }}>
-                <Text style={[typography.bodyStrong(lang), styles.constTitle]}>
+                <Text
+                  style={[
+                    typography.bodyStrong(lang),
+                    styles.constTitle,
+                    { color: currentTokens.ink },
+                  ]}
+                >
                   {t('home.safeguards.art14.title' as any)}
                 </Text>
-                <Text style={[typography.caption(lang), styles.constDesc]}>
+                <Text
+                  style={[
+                    typography.caption(lang),
+                    styles.constDesc,
+                    { color: currentTokens.inkMuted },
+                  ]}
+                >
                   {t('home.safeguards.art14.desc' as any)}
                 </Text>
               </View>
@@ -369,14 +610,30 @@ export default function HomeScreen() {
           <TouchableOpacity
             activeOpacity={0.88}
             onPress={() => setEmergencyVisible(true)}
-            style={[styles.emergencyStrip, neo.raisedSm]}
+            style={[
+              styles.emergencyStrip,
+              neoStyles.raisedSm,
+              {
+                backgroundColor: isDark ? '#3B1215' : currentTokens.dangerBg,
+                borderColor: isDark ? '#7F1D1D' : currentTokens.dangerBorder,
+              },
+            ]}
             accessible={true}
             accessibilityRole="button"
             accessibilityLabel={t('emergency.strip')}
           >
-            <Siren size={18} color={theme.dangerInk} strokeWidth={2.2} style={styles.stripIcon} />
+            <Siren
+              size={18}
+              color={isDark ? '#FCA5A5' : currentTokens.dangerInk}
+              strokeWidth={2.2}
+              style={styles.stripIcon}
+            />
             <Text
-              style={[typography.caption(lang), styles.stripText]}
+              style={[
+                typography.caption(lang),
+                styles.stripText,
+                { color: isDark ? '#FCA5A5' : currentTokens.dangerInk },
+              ]}
               allowFontScaling={true}
               numberOfLines={2}
             >

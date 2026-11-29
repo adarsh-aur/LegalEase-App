@@ -7,10 +7,11 @@ import {
   StyleProp,
 } from 'react-native';
 import { LucideIcon } from 'lucide-react-native';
-import { theme } from '../theme/tokens';
-import { neo } from '../theme/neo';
+import { theme, darkTheme, lightTheme } from '../theme/tokens';
+import { getNeoStyles } from '../theme/neo';
 import { typography } from '../theme/typography';
 import { useTranslation } from '../i18n';
+import { useSettingsStore } from '../state/settings';
 import { soundEffects } from '../audio/sounds';
 
 interface NeoPillProps {
@@ -33,25 +34,29 @@ export const NeoPill: React.FC<NeoPillProps> = ({
   accessibilityLabel,
 }) => {
   const { lang } = useTranslation();
+  const themeMode = useSettingsStore((s) => s.themeMode);
+  const isDark = themeMode === 'dark';
+  const currentTokens = isDark ? darkTheme : lightTheme;
+  const neoStyles = getNeoStyles(isDark);
 
   const isDanger = tone === 'danger';
   const isPrimary = tone === 'primary';
 
-  let backgroundColor: string = theme.white;
-  let textColor: string = theme.ink;
-  let iconColor: string = theme.inkMuted;
-  let borderColor: string = theme.outline;
+  let backgroundColor: string = currentTokens.cardSurface;
+  let textColor: string = currentTokens.ink;
+  let iconColor: string = currentTokens.inkMuted;
+  let borderColor: string = currentTokens.outline;
 
   if (isDanger) {
-    backgroundColor = theme.dangerBg;
-    textColor = theme.dangerInk;
-    iconColor = theme.dangerInk;
-    borderColor = theme.dangerBorder;
+    backgroundColor = isDark ? '#3B1215' : currentTokens.dangerBg;
+    textColor = isDark ? '#FCA5A5' : currentTokens.dangerInk;
+    iconColor = isDark ? '#FCA5A5' : currentTokens.dangerInk;
+    borderColor = isDark ? '#7F1D1D' : currentTokens.dangerBorder;
   } else if (isPrimary) {
-    backgroundColor = theme.primary;
-    textColor = theme.white;
-    iconColor = theme.white;
-    borderColor = theme.primary;
+    backgroundColor = currentTokens.primary;
+    textColor = isDark ? '#0F172A' : '#FFFFFF';
+    iconColor = isDark ? '#0F172A' : '#FFFFFF';
+    borderColor = currentTokens.primary;
   }
 
   const handlePress = () => {
@@ -65,7 +70,7 @@ export const NeoPill: React.FC<NeoPillProps> = ({
       onPress={handlePress}
       style={[
         styles.pill,
-        neo.raisedSm,
+        neoStyles.raisedSm,
         { backgroundColor, borderColor },
         style,
       ]}
@@ -75,7 +80,7 @@ export const NeoPill: React.FC<NeoPillProps> = ({
     >
       {Icon && (
         <Icon
-          size={16}
+          size={14}
           color={iconColor}
           strokeWidth={2.2}
           style={styles.icon}
@@ -84,9 +89,10 @@ export const NeoPill: React.FC<NeoPillProps> = ({
       <Text
         style={[
           typography.caption(lang),
-          styles.label,
+          styles.text,
           { color: textColor },
         ]}
+        numberOfLines={1}
         allowFontScaling={true}
       >
         {label}
@@ -105,23 +111,22 @@ export const NeoPill: React.FC<NeoPillProps> = ({
 
 const styles = StyleSheet.create({
   pill: {
-    minHeight: 40,
-    borderRadius: theme.radius.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
+    minHeight: 34,
   },
   icon: {
-    marginRight: 6,
+    marginRight: 5,
   },
   rightIcon: {
     marginLeft: 4,
   },
-  label: {
+  text: {
     fontWeight: '600',
-    fontSize: 13,
+    fontSize: 12,
   },
 });

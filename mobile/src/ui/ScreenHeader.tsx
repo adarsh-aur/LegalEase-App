@@ -1,10 +1,9 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import { Siren, Globe, ChevronDown, Settings as SettingsIcon } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
-import { theme } from '../theme/tokens';
-import { neo } from '../theme/neo';
-import { typography } from '../theme/typography';
+import { theme, darkTheme, lightTheme } from '../theme/tokens';
+import { getNeoStyles } from '../theme/neo';
 import { NeoPill } from './NeoPill';
 import { LegalEaseLogo } from './LegalEaseLogo';
 import { ThemeToggle } from './ThemeToggle';
@@ -26,6 +25,8 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
   const uiLang = useSettingsStore((s) => s.uiLang);
   const themeMode = useSettingsStore((s) => s.themeMode);
   const isDark = themeMode === 'dark';
+  const currentTokens = isDark ? darkTheme : lightTheme;
+  const neoStyles = getNeoStyles(isDark);
 
   const handleEmergency = () => {
     soundEffects.play('click');
@@ -54,19 +55,18 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
 
   return (
     <View style={styles.header}>
-      {/* Left: Brand logo tile + wordmark */}
+      {/* Left: Clean Brand Logo Only (no duplicate LegalEase text crowding the header) */}
       <TouchableOpacity
         activeOpacity={0.85}
         onPress={() => router.push('/')}
-        style={styles.brandContainer}
+        style={styles.logoContainer}
+        accessibilityRole="button"
+        accessibilityLabel="LegalEase Home"
       >
         <LegalEaseLogo size={36} variant={isDark ? 'dark' : 'brand'} />
-        <Text style={[typography.h3(uiLang), styles.brandText, isDark && { color: '#F8FAFC' }]}>
-          LegalEase
-        </Text>
       </TouchableOpacity>
 
-      {/* Right: Emergency pill + Language pill + Theme Toggle + Settings icon */}
+      {/* Right: Emergency 112/15100, Language Selector, Dark Mode Toggle, Settings */}
       <View style={styles.actionsContainer}>
         <NeoPill
           icon={Siren}
@@ -89,11 +89,18 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
         {showSettings && (
           <TouchableOpacity
             onPress={handleSettings}
-            style={[styles.settingsButton, neo.raisedSm, isDark && styles.settingsButtonDark]}
+            style={[
+              styles.settingsButton,
+              neoStyles.raisedSm,
+              {
+                backgroundColor: currentTokens.cardSurface,
+                borderColor: currentTokens.outline,
+              },
+            ]}
             accessibilityRole="button"
             accessibilityLabel="Settings"
           >
-            <SettingsIcon size={18} color={isDark ? '#2DD4BF' : theme.inkMuted} />
+            <SettingsIcon size={17} color={isDark ? '#2DD4BF' : currentTokens.inkMuted} />
           </TouchableOpacity>
         )}
       </View>
@@ -108,19 +115,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 10,
     width: '100%',
-    flexWrap: 'nowrap',
   },
-  brandContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  logoContainer: {
     flexShrink: 0,
-  },
-  brandText: {
-    marginLeft: 8,
-    fontSize: 18,
-    fontWeight: '800',
-    color: theme.ink,
-    letterSpacing: -0.4,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   actionsContainer: {
     flexDirection: 'row',
@@ -134,18 +133,12 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   settingsButton: {
-    width: 36,
-    height: 36,
+    width: 34,
+    height: 34,
     borderRadius: theme.radius.pill,
-    backgroundColor: theme.bg,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: theme.outline,
     flexShrink: 0,
-  },
-  settingsButtonDark: {
-    backgroundColor: '#161F30',
-    borderColor: '#334155',
   },
 });

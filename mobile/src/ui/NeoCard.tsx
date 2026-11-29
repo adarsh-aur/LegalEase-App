@@ -1,7 +1,8 @@
 import React from 'react';
 import { TouchableOpacity, View, ViewStyle, StyleSheet, StyleProp } from 'react-native';
-import { theme } from '../theme/tokens';
-import { neo } from '../theme/neo';
+import { theme, darkTheme, lightTheme } from '../theme/tokens';
+import { getNeoStyles } from '../theme/neo';
+import { useSettingsStore } from '../state/settings';
 import { soundEffects } from '../audio/sounds';
 
 interface NeoCardProps {
@@ -23,11 +24,17 @@ export const NeoCard: React.FC<NeoCardProps> = ({
   accessibilityRole = onPress ? 'button' : undefined,
   accessibilityLabel,
 }) => {
+  const themeMode = useSettingsStore((s) => s.themeMode);
+  const isDark = themeMode === 'dark';
+  const neoStyles = getNeoStyles(isDark);
+  const currentTokens = isDark ? darkTheme : lightTheme;
+
   const cardStyle = [
     styles.card,
-    variant === 'raised' && neo.raised,
-    variant === 'pressed' && neo.pressed,
-    variant === 'flat' && neo.flat,
+    { backgroundColor: currentTokens.cardSurface, borderColor: currentTokens.outline },
+    variant === 'raised' && neoStyles.raised,
+    variant === 'pressed' && neoStyles.pressed,
+    variant === 'flat' && neoStyles.flat,
     style,
   ];
 
@@ -66,7 +73,6 @@ export const NeoCard: React.FC<NeoCardProps> = ({
 const styles = StyleSheet.create({
   card: {
     borderRadius: theme.radius.card,
-    padding: theme.spacing.xl,
-    backgroundColor: theme.bg,
+    overflow: 'hidden',
   },
 });
