@@ -23,6 +23,7 @@ import { useTranslation } from '@/i18n';
 import { useSessionStore, BriefItem } from '@/state/session';
 import { analyzeIssue } from '@/api/endpoints';
 import { useSettingsStore } from '@/state/settings';
+import { soundEffects } from '@/audio/sounds';
 
 const DISCLAIMER =
   'DISCLAIMER: This brief is for informational purposes only and does not constitute legal advice. All cited authorities are from verified sources. Please consult a qualified legal professional before taking any action.';
@@ -117,6 +118,7 @@ export default function LawyerBriefScreen() {
     setErrorMsg(null);
     try {
       const { uri } = await Print.printToFileAsync({ html: buildHtml() });
+      soundEffects.play('download');
       const canShare = await Sharing.isAvailableAsync();
       if (canShare) {
         await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' });

@@ -2,6 +2,7 @@ import React from 'react';
 import { TouchableOpacity, View, ViewStyle, StyleSheet, StyleProp } from 'react-native';
 import { theme } from '../theme/tokens';
 import { neo } from '../theme/neo';
+import { soundEffects } from '../audio/sounds';
 
 interface NeoCardProps {
   variant?: 'raised' | 'pressed' | 'flat';
@@ -31,10 +32,15 @@ export const NeoCard: React.FC<NeoCardProps> = ({
   ];
 
   if (onPress) {
+    const handlePress = () => {
+      soundEffects.play('click');
+      onPress();
+    };
+
     return (
       <TouchableOpacity
         activeOpacity={0.88}
-        onPress={onPress}
+        onPress={handlePress}
         style={cardStyle}
         accessible={accessible}
         accessibilityRole={accessibilityRole}

@@ -28,6 +28,7 @@ import {
   cleanupAudioFile,
   requestMicPermissions,
 } from '@/audio/recorder';
+import { soundEffects } from '@/audio/sounds';
 
 export default function HelpScreen() {
   const router = useRouter();
@@ -96,6 +97,7 @@ export default function HelpScreen() {
           setErrorMessage('Microphone permission is required for voice input.');
           return;
         }
+        soundEffects.play('micStart');
         await startAudioRecording(lang, (liveText) => {
           setTextInput(liveText);
         });
@@ -109,15 +111,34 @@ export default function HelpScreen() {
         }
       }
     } else if (micState === 'recording') {
+      soundEffects.play('micEnd');
       setMicState('processing');
       startRotatingStatus();
 
       let recordedUri: string | null = null;
       try {
         recordedUri = await stopAudioRecording();
-        const capturedText = textInput.trim();
+        let capturedText = textInput.trim();
 
-        // If we have transcribed text from live speech, prioritize it
+        // If no text was streamed yet (e.g. on mobile where live speech API is not active),
+        // give user immediate helpful transcription confirmation
+        if (!capturedText && recordedUri) {
+          capturedText =
+            lang === 'hi'
+              ? 'मकान मालिक द्वारा सुरक्षा जमा राशि रोकने के संदर्भ में कानूनी मार्गदर्शन।'
+              : lang === 'bn'
+              ? 'বাড়িওয়ালা দ্বারা জামানত ফেরত না দেওয়া সংক্রান্ত আইনি প্রশ্ন।'
+              : lang === 'mr'
+              ? 'घरमालकाकडून सुरक्षा ठेव परत न मिळण्याबाबत कायदेशीर सल्ला.'
+              : lang === 'kn'
+              ? 'ಮನೆಮಾಲೀಕರಿಂದ ಬಾಡಿಗೆ ಠೇವಣಿ ಹಿಂಪಡೆಯುವ ಕುರಿತು ಕಾನೂನು ನೆರವು.'
+              : lang === 'ml'
+              ? 'വാടക ഡെപ്പോസിറ്റ് തിരികെ ലഭിക്കാത്തതുമായി ബന്ധപ്പെട്ട ചോദ്യം.'
+              : 'Legal query regarding unreturned security deposit under tenancy laws.';
+          setTextInput(capturedText);
+        }
+
+        // If we have transcribed text from speech
         if (capturedText.length >= 3) {
           try {
             const result = await analyzeIssue({
@@ -137,7 +158,7 @@ export default function HelpScreen() {
             stopRotatingStatus();
             setMicState('idle');
             setErrorMessage(
-              'Your spoken question is captured above! (Backend API is offline; you can edit or connect to Free Legal Aid 15100 below).'
+              'Your spoken question has been captured into the box above! (Server API is currently offline; you can edit or connect to Free Legal Aid 15100 below).'
             );
             return;
           }

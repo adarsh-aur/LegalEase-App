@@ -36,6 +36,7 @@ import { NeoChip } from '@/ui/NeoChip';
 import { Banner } from '@/ui/Banner';
 import { EmergencySheet } from '@/ui/EmergencySheet';
 import { LegalBackground } from '@/ui/LegalBackground';
+import { LegalEaseLogo } from '@/ui/LegalEaseLogo';
 import { useTranslation } from '@/i18n';
 import { useSettingsStore } from '@/state/settings';
 import { useSessionStore } from '@/state/session';
@@ -144,16 +145,18 @@ export default function HomeScreen() {
 
           {/* Hero Section */}
           <View style={styles.heroSection}>
-            <View style={styles.badgeRow}>
-              <View style={styles.trustBadge}>
-                <Award size={12} color={theme.primary} style={{ marginRight: 4 }} />
-                <Text style={styles.trustBadgeText}>{t('home.trust_badge' as any)}</Text>
+            <View style={styles.heroRow}>
+              <LegalEaseLogo size={52} />
+              <View style={{ marginLeft: 14, flex: 1 }}>
+                <View style={styles.trustBadge}>
+                  <Award size={12} color={theme.primary} style={{ marginRight: 4 }} />
+                  <Text style={styles.trustBadgeText}>{t('home.trust_badge' as any)}</Text>
+                </View>
+                <Text style={[typography.title(lang), styles.appTitle]}>
+                  {t('app.name')}
+                </Text>
               </View>
             </View>
-
-            <Text style={[typography.title(lang), styles.appTitle]}>
-              {t('app.name')}
-            </Text>
             <Text style={[typography.body(lang), styles.appSubtitle]} allowFontScaling={true}>
               {t('home.subtitle')}
             </Text>
@@ -420,6 +423,11 @@ const styles = StyleSheet.create({
   heroSection: {
     marginTop: 14,
     marginBottom: 20,
+  },
+  heroRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
   },
   badgeRow: {
     marginBottom: 8,

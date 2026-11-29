@@ -1,13 +1,15 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Scale, Siren, Globe, ChevronDown, Settings as SettingsIcon } from 'lucide-react-native';
+import { Siren, Globe, ChevronDown, Settings as SettingsIcon } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { theme } from '../theme/tokens';
 import { neo } from '../theme/neo';
 import { typography } from '../theme/typography';
 import { NeoPill } from './NeoPill';
+import { LegalEaseLogo } from './LegalEaseLogo';
+import { ThemeToggle } from './ThemeToggle';
 import { useSettingsStore, LANGUAGE_META } from '../state/settings';
-import { useTranslation } from '../i18n';
+import { soundEffects } from '../audio/sounds';
 
 interface ScreenHeaderProps {
   onEmergencyPress?: () => void;
@@ -22,9 +24,11 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
 }) => {
   const router = useRouter();
   const uiLang = useSettingsStore((s) => s.uiLang);
-  const { t } = useTranslation();
+  const themeMode = useSettingsStore((s) => s.themeMode);
+  const isDark = themeMode === 'dark';
 
   const handleEmergency = () => {
+    soundEffects.play('click');
     if (onEmergencyPress) {
       onEmergencyPress();
     } else {
@@ -33,6 +37,7 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
   };
 
   const handleLanguage = () => {
+    soundEffects.play('click');
     if (onLanguagePress) {
       onLanguagePress();
     } else {
@@ -40,19 +45,28 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
     }
   };
 
+  const handleSettings = () => {
+    soundEffects.play('click');
+    router.push('/settings');
+  };
+
   const currentLangLabel = LANGUAGE_META[uiLang]?.nativeName || 'English';
 
   return (
     <View style={styles.header}>
       {/* Left: Brand logo tile + wordmark */}
-      <View style={styles.brandContainer}>
-        <View style={[styles.logoTile, neo.primaryRaised]}>
-          <Scale size={20} color={theme.white} strokeWidth={2.2} />
-        </View>
-        <Text style={[typography.h3(uiLang), styles.brandText]}>LegalEase</Text>
-      </View>
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => router.push('/')}
+        style={styles.brandContainer}
+      >
+        <LegalEaseLogo size={36} variant={isDark ? 'dark' : 'brand'} />
+        <Text style={[typography.h3(uiLang), styles.brandText, isDark && { color: '#F8FAFC' }]}>
+          LegalEase
+        </Text>
+      </TouchableOpacity>
 
-      {/* Right: Emergency pill + Language pill + optional Settings */}
+      {/* Right: Emergency pill + Language pill + Theme Toggle + Settings icon */}
       <View style={styles.actionsContainer}>
         <NeoPill
           icon={Siren}
@@ -71,14 +85,15 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
           accessibilityLabel={`Change language, current is ${currentLangLabel}`}
           style={styles.pill}
         />
+        <ThemeToggle />
         {showSettings && (
           <TouchableOpacity
-            onPress={() => router.push('/settings')}
-            style={[styles.settingsButton, neo.raisedSm]}
+            onPress={handleSettings}
+            style={[styles.settingsButton, neo.raisedSm, isDark && styles.settingsButtonDark]}
             accessibilityRole="button"
             accessibilityLabel="Settings"
           >
-            <SettingsIcon size={18} color={theme.inkMuted} />
+            <SettingsIcon size={18} color={isDark ? '#2DD4BF' : theme.inkMuted} />
           </TouchableOpacity>
         )}
       </View>
@@ -91,45 +106,46 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 12,
-    paddingHorizontal: 4,
+    paddingVertical: 10,
     width: '100%',
+    flexWrap: 'nowrap',
   },
   brandContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  logoTile: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: theme.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexShrink: 0,
   },
   brandText: {
-    marginLeft: 10,
-    fontSize: 19,
-    fontWeight: '700',
+    marginLeft: 8,
+    fontSize: 18,
+    fontWeight: '800',
     color: theme.ink,
+    letterSpacing: -0.4,
   },
   actionsContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flexShrink: 1,
+    justifyContent: 'flex-end',
   },
   pill: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
   },
   settingsButton: {
-    width: 38,
-    height: 38,
+    width: 36,
+    height: 36,
     borderRadius: theme.radius.pill,
     backgroundColor: theme.bg,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: theme.outline,
-    marginLeft: 2,
+    flexShrink: 0,
+  },
+  settingsButtonDark: {
+    backgroundColor: '#161F30',
+    borderColor: '#334155',
   },
 });

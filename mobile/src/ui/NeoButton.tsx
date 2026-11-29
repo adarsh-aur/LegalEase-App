@@ -13,6 +13,7 @@ import { theme } from '../theme/tokens';
 import { neo } from '../theme/neo';
 import { typography } from '../theme/typography';
 import { useTranslation } from '../i18n';
+import { soundEffects } from '../audio/sounds';
 
 interface NeoButtonProps {
   label: string;
@@ -56,10 +57,15 @@ export const NeoButton: React.FC<NeoButtonProps> = ({
 
   const opacity = disabled ? 0.55 : 1;
 
+  const handlePress = () => {
+    soundEffects.play('click');
+    onPress();
+  };
+
   return (
     <TouchableOpacity
       activeOpacity={0.85}
-      onPress={onPress}
+      onPress={handlePress}
       disabled={disabled || loading}
       style={[
         styles.button,

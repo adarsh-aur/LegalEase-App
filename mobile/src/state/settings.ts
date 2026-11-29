@@ -40,9 +40,11 @@ interface SettingsState {
   speakingRate: number;
   deviceVoiceByLang: Partial<Record<SupportedLang, string>>;
   onboardingDone: boolean;
+  themeMode: 'light' | 'dark';
   lawyerProfile: LawyerProfile | null;
   initSettings: () => Promise<void>;
   setUiLang: (lang: SupportedLang) => Promise<void>;
+  setThemeMode: (mode: 'light' | 'dark') => Promise<void>;
   setServerUrlOverride: (url: string | null) => Promise<void>;
   setConsentToStore: (consent: boolean) => Promise<void>;
   setStoreOriginalText: (store: boolean) => Promise<void>;
@@ -67,6 +69,7 @@ const SECURE_STORE_KEYS = {
   SPEAKING_RATE: 'legalease_speaking_rate',
   DEVICE_VOICES: 'legalease_device_voices',
   ONBOARDING: 'legalease_onboarding',
+  THEME_MODE: 'legalease_theme_mode',
   LAWYER_PROFILE: 'legalease_lawyer_profile',
 };
 
@@ -124,6 +127,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   speakingRate: 1.0,
   deviceVoiceByLang: {},
   onboardingDone: false,
+  themeMode: 'light',
   lawyerProfile: null,
 
   initSettings: async () => {
@@ -144,6 +148,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     const savedVoicesStr = await getStoredItem(SECURE_STORE_KEYS.DEVICE_VOICES);
     const savedVoices = savedVoicesStr ? JSON.parse(savedVoicesStr) : {};
     const savedOnboarding = (await getStoredItem(SECURE_STORE_KEYS.ONBOARDING)) === 'true';
+    const savedTheme = ((await getStoredItem(SECURE_STORE_KEYS.THEME_MODE)) as 'light' | 'dark') || 'light';
     const savedLawyerStr = await getStoredItem(SECURE_STORE_KEYS.LAWYER_PROFILE);
     const savedLawyer = savedLawyerStr ? JSON.parse(savedLawyerStr) : null;
 
@@ -158,8 +163,14 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       speakingRate: savedRate,
       deviceVoiceByLang: savedVoices,
       onboardingDone: savedOnboarding,
+      themeMode: savedTheme,
       lawyerProfile: savedLawyer,
     });
+  },
+
+  setThemeMode: async (mode: 'light' | 'dark') => {
+    set({ themeMode: mode });
+    await setStoredItem(SECURE_STORE_KEYS.THEME_MODE, mode);
   },
 
   setUiLang: async (lang: SupportedLang) => {

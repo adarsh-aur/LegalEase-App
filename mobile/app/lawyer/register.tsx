@@ -27,6 +27,7 @@ import { NeoCard } from '@/ui/NeoCard';
 import { Banner } from '@/ui/Banner';
 import { useTranslation } from '@/i18n';
 import { useSettingsStore, LawyerProfile } from '@/state/settings';
+import { soundEffects } from '@/audio/sounds';
 
 const STATE_BARS = [
   'Bar Council of Delhi',
@@ -96,6 +97,7 @@ export default function LawyerRegisterScreen() {
       };
 
       await setLawyerProfile(profile);
+      soundEffects.play('success');
       setLoading(false);
       router.replace('/lawyer');
     } catch (err: any) {

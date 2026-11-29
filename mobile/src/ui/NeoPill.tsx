@@ -11,6 +11,7 @@ import { theme } from '../theme/tokens';
 import { neo } from '../theme/neo';
 import { typography } from '../theme/typography';
 import { useTranslation } from '../i18n';
+import { soundEffects } from '../audio/sounds';
 
 interface NeoPillProps {
   icon?: LucideIcon;
@@ -53,10 +54,15 @@ export const NeoPill: React.FC<NeoPillProps> = ({
     borderColor = theme.primary;
   }
 
+  const handlePress = () => {
+    soundEffects.play('click');
+    onPress();
+  };
+
   return (
     <TouchableOpacity
       activeOpacity={0.8}
-      onPress={onPress}
+      onPress={handlePress}
       style={[
         styles.pill,
         neo.raisedSm,

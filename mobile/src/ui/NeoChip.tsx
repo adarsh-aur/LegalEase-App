@@ -11,6 +11,7 @@ import { theme } from '../theme/tokens';
 import { neo } from '../theme/neo';
 import { typography } from '../theme/typography';
 import { useTranslation } from '../i18n';
+import { soundEffects } from '../audio/sounds';
 
 interface NeoChipProps {
   label: string;
@@ -31,10 +32,15 @@ export const NeoChip: React.FC<NeoChipProps> = ({
 }) => {
   const { lang } = useTranslation();
 
+  const handlePress = () => {
+    soundEffects.play('click');
+    onPress();
+  };
+
   return (
     <TouchableOpacity
       activeOpacity={0.8}
-      onPress={onPress}
+      onPress={handlePress}
       style={[
         styles.chip,
         selected ? [neo.pressed, styles.selected] : [neo.raisedSm, styles.unselected],

@@ -62,17 +62,21 @@ export default function RootLayout() {
     bootstrap();
   }, [initSettings, setServerStatus]);
 
+  const themeMode = useSettingsStore((s) => s.themeMode);
+  const isDark = themeMode === 'dark';
+
   useEffect(() => {
     if (fontsLoaded && ready) {
       SplashScreen.hideAsync().catch(() => {});
 
-      // If first run, navigate to onboarding
+      // Requirement: Every time the app opens, it starts on the landing page (/onboarding)
+      // with the logo, name, motto, and "Continue to LegalEase"
       const inOnboarding = segments[0] === 'onboarding';
-      if (!onboardingDone && !inOnboarding) {
+      if (!inOnboarding) {
         router.replace('/onboarding');
       }
     }
-  }, [fontsLoaded, ready, onboardingDone, segments, router]);
+  }, [fontsLoaded, ready, segments, router]);
 
   if (!fontsLoaded || !ready) {
     return null;
@@ -80,11 +84,11 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
           headerShown: false,
-          contentStyle: { backgroundColor: theme.bg },
+          contentStyle: { backgroundColor: isDark ? '#0B0F17' : theme.bg },
           animation: 'fade',
         }}
       >

@@ -42,6 +42,7 @@ import { useSettingsStore } from '@/state/settings';
 import { useSessionStore } from '@/state/session';
 import { LegalAudioPlayer } from '@/audio/player';
 import { speakWithDeviceTts, stopDeviceTts } from '@/audio/clientTts';
+import { soundEffects } from '@/audio/sounds';
 import {
   createReceipt,
   sendVoiceCommand,
@@ -212,6 +213,7 @@ export default function ResultScreen() {
       }
 
       const canShare = await Sharing.isAvailableAsync();
+      soundEffects.play('download');
       if (canShare) {
         await Sharing.shareAsync(dl.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' });
       } else {
