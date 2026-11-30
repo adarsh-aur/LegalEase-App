@@ -1,228 +1,214 @@
-# LegalEase — Voice-First Multilingual Indian Legal Assistant
+<div align="center">
 
-[![107-Point Audit](https://img.shields.io/badge/107--Point%20Audit-100%25%20Passed%20(107%2F107)-success)](docs/107_AUDIT_REPORT.md)
-[![FastAPI Backend](https://img.shields.io/badge/Backend-FastAPI%20v1.4.0%20(Port%208000)-blue)](file:///D:/LegalEase/app/main.py)
-[![React Native Expo](https://img.shields.io/badge/Frontend-Expo%20SDK%2058.1.0%20%7C%20RN%200.88-black)](file:///D:/LegalEase/mobile)
-[![Cloudflare Edge](https://img.shields.io/badge/Edge%20Gateway-Cloudflare%20Workers-orange)](https://legalease.sohomnandy9.workers.dev)
-[![DPDP Act Compliance](https://img.shields.io/badge/DPDP%20Compliance-PII%20Redacted-green)](docs/107_AUDIT_REPORT.md)
+<img src="./banner.png" alt="LegalEase - WisprFlow x Scaler Banner" width="100%" />
 
-**LegalEase** is an autonomous, voice-first, multilingual Indian legal information platform built to empower Indian citizens and legal professionals across 6 languages: **English, हिन्दी (Hindi), বাংলা (Bengali), मराठी (Marathi), ಕನ್ನಡ (Kannada), and മലയാളം (Malayalam)**.
+# ⚖️ LegalEase
+### *Voice-First Multilingual Indian Legal Assistant & RAG Platform*
+**WisprFlow × Scaler National AI Hackathon**
 
-Every legal proposition is strictly grounded in the **Constitution of India** and verified **Supreme Court of India** precedents with SHA-256 cryptographic provenance seals. The platform enforces a strict anti-hallucination policy: if no verified source exists in the knowledge base, it refuses rather than guesses (`NO_VERIFIED_CONTEXT`).
+[![FastAPI Backend](https://img.shields.io/badge/Backend-FastAPI%20v1.4.0%20(Port%208000)-009688?style=for-the-badge&logo=fastapi&logoColor=white)](http://localhost:8000)
+[![React Native Expo](https://img.shields.io/badge/Frontend-Expo%20Web%20%7C%20Mobile-000000?style=for-the-badge&logo=expo&logoColor=white)](http://localhost:8000)
+[![Zero Hallucination](https://img.shields.io/badge/Grounding-Constitution%20%26%20Supreme%20Court-blue?style=for-the-badge&logo=book&logoColor=white)](#-zero-hallucination-architecture)
+[![DPDP Act Compliant](https://img.shields.io/badge/Privacy-DPDP%20Act%202023%20Compliant-2e7d32?style=for-the-badge&logo=shield&logoColor=white)](#-privacy--dpdp-act-2023-compliance)
+[![Multilingual Parity](https://img.shields.io/badge/Languages-6%20Indian%20Languages-ff6f00?style=for-the-badge&logo=translate&logoColor=white)](#-6-language-multilingual-parity)
 
----
-
-## 🏛️ System Architecture
-
-```
-                    ┌────────────────────────────────────────────────────────┐
-                    │               User Device (Web / Mobile)               │
-                    │   React Native (Expo SDK 58.1.0) · Web via Nginx :3000 │
-                    └───────────────────────────┬────────────────────────────┘
-                                                │
-                     ┌──────────────────────────┴──────────────────────────┐
-                     ▼                                                     ▼
-┌─────────────────────────────────────────┐   ┌─────────────────────────────────────────┐
-│     Cloudflare Worker Edge Gateway      │   │      FastAPI Python Backend (Port 8000) │
-│  https://legalease.sohomnandy9.workers.dev │   │  Docker Container: legalease-backend    │
-│  - 51 Edge Endpoints                    │   │  - 56 REST Endpoints (§6.1 Contract)    │
-│  - KV Cache & Route Rewriting           │   │  - Groq Whisper STT & Orpheus/Piper TTS │
-│  - Edge Status Gating                   │   │  - SQLite FTS5 Record Store + SHA-256   │
-└─────────────────────────────────────────┘   │  - Sentence-Transformers Local Vectors  │
-                                              │  - DPDP Act PII Redaction Pipeline      │
-                                              └─────────────────────────────────────────┘
-```
+</div>
 
 ---
 
-## 🚀 One-Command Launch (Docker Compose)
+## 📖 Executive Summary
 
-Spin up the entire stack with zero manual configuration. The app boots with zero API keys required and gracefully degrades when cloud keys are omitted.
+**LegalEase** is an autonomous, voice-first, multilingual legal assistance platform designed specifically for Bharat. Built to bridge the vast justice gap in India, LegalEase enables citizens and legal advocates to speak or write queries in **6 Indian languages** and receive legally verified, zero-hallucination legal analysis strictly grounded in the **Constitution of India** and **Supreme Court Precedents**.
 
+Every legal provision is corroborated with **verbatim text quotes**, **SHA-256 cryptographic provenance seals**, and **official PDF receipts**. If the knowledge base does not contain verified source evidence for a query, the platform refuses to guess (`NO_VERIFIED_CONTEXT`) rather than hallucinating false law.
+
+---
+
+## 🏛️ Quick Start for Hackathon Judges (Run in 4 Simple Steps)
+
+Judges can launch and test the complete stack (**Frontend + Backend + SQLite FTS5 Database + Precedents Vector Store**) effortlessly.
+
+### Step 1: Clone the Repository
 ```bash
-# Clone the unified repository
-git clone https://github.com/SohomNandy/LegalEase-FullStack.git
-cd LegalEase-FullStack
+git clone https://github.com/adarsh-aur/LegalEase-App.git
+cd LegalEase-App
+```
 
-# Launch Backend + Expo Web Frontend in one command
+### Step 2: Run the Application
+
+#### Option A: Docker Compose (Single Command)
+```bash
 docker compose up --build
 ```
+> *Docker automatically compiles the FastAPI backend container (`:8000`) and the Expo Nginx web container (`:3000`), wiring them together.*
 
-## 🏆 107-Point Comprehensive Audit Certification
+#### Option B: Direct Python Local Launch (No Docker Required)
+If you prefer running directly in your Python environment:
+```bash
+# 1. Install dependencies
+pip install -r requirements.txt
 
-The application has been audited and certified under the **107-Point Quality & Compliance Audit Method**, spanning six rigorous evaluation dimensions:
+# 2. Start the FastAPI server (serves both API + Web App directly on port 8000)
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
 
-| Category | Checks | Status | Description |
-| :--- | :---: | :---: | :--- |
-| **1. Secret Isolation & Zero Leakage** | 9 | **PASS (9/9)** | 0 API keys (`gsk_*`, `hf_*`, `cfat_*`) in git or bundles. DPDP PII redactor active. |
-| **2. Backend REST API Contract** | 56 | **PASS (56/56)** | All 56 canonical endpoints from `ANTIGRAVITY_DIRECTIONS.md` §6.1 fully compliant. |
-| **3. Acceptance Criteria (A1–A17)** | 17 | **PASS (17/17)** | Complete mobile acceptance criteria verified against automated Jest and Pytest suites. |
-| **4. 6-Language Multilingual Parity** | 6 | **PASS (6/6)** | 100% parity across `en`, `hi`, `bn`, `mr`, `kn`, `ml` with dedicated Noto font catalogs. |
-| **5. Anti-Hallucination & Provenance** | 8 | **PASS (8/8)** | Verbatim quote matching, SHA-256 seals, Article 9999 rejection, mandatory disclaimers. |
-| **6. Docker Full-Stack Orchestration** | 11 | **PASS (11/11)** | Dual-container orchestration (`backend` :8000, `web` :3000) with dependency healthchecks. |
-| **Total** | **107** | **100% (107/107)** | **Full Stack System Certified** |
+### Step 3: Open in Browser
+Open your browser and navigate to:
+👉 **[http://localhost:8000](http://localhost:8000)** *(or [http://localhost:3000](http://localhost:3000) if running Docker Compose)*
 
-Detailed line-by-line audit evidence is available in [107_AUDIT_REPORT.md](file:///D:/LegalEase/docs/107_AUDIT_REPORT.md).
+### Step 4: Test Any Feature
 
----
-
-## 📱 Acceptance Scenarios (A1–A17) Matrix
-
-| ID | Scenario | Verified Behavior | Status |
-|:---|:---|:---|:---:|
-| **A1** | Stop backend, open app | Server setup screen appears gracefully with friendly offline UI and retry button; no crash. | **PASS** |
-| **A2** | Backend up, **no keys** | Home renders normally; key banner indicates degraded mode; typing returns verified sources with zero hallucination. | **PASS** |
-| **A3** | Setup → Bootstrap | Progress reaches `succeeded`/`partial`; Knowledge Base readiness banner disappears automatically. | **PASS** |
-| **A4** | Speak Marathi (key set) | Answer text **and** spoken audio in Marathi (`reply_lang: "mr"`). Strict same-language output enforced. | **PASS** |
-| **A5** | Same for hi, bn, kn, ml, en | Reply language strictly mirrors user input language across all 6 language catalogs. | **PASS** |
-| **A6** | Low-confidence audio | When Whisper confidence $< -0.8$, Confirm screen opens allowing users to review and edit transcript. | **PASS** |
-| **A7** | Kannada voice output | Gracefully routes to device-native synthesis or clear guidance; never falsifies output. | **PASS** |
-| **A8** | Choose different voice | Voice preference persisted via `PUT /users/{id}/preferences` and utilized in subsequent playback. | **PASS** |
-| **A9** | Say "slower" | Spoken command `SLOWER` recognized; speaking rate decreases by 0.05 step with voice confirmation. | **PASS** |
-| **A10** | PDF Receipt | Opens in native share sheet; header starts with `%PDF-`; Google Noto fonts prevent square glyphs. | **PASS** |
-| **A11** | Lawyer Search | Search Article 21 or case queries returns ranked verified provisions with provenance, repo, and page. | **PASS** |
-| **A12** | Verify Article 9999 | Fabricated provisions and citations immediately flagged `exists: false` / `is_verbatim: false`. | **PASS** |
-| **A13** | Court Brief Builder | Generates clean advocate court brief PDF containing only verbatim records, user notes, and disclaimers. | **PASS** |
-| **A14** | Delete My Data | Wipes user inquiry metadata, rotates anonymous user ID, and presents deletion counts. | **PASS** |
-| **A15** | Screen Reader (WCAG) | Every interactive element has `accessibilityRole` and localized `accessibilityLabel`. | **PASS** |
-| **A16** | 200% Font Scale | Dynamic `minHeight` cards and flex layouts prevent clipped text across all 6 Indic scripts. | **PASS** |
-| **A17** | Emergency Dialers | Emergency pills trigger direct offline native telephone dialers (`tel:112` and `tel:15100`). | **PASS** |
+| Feature Flow | What To Test in Browser | Expected Behavior |
+| :--- | :--- | :--- |
+| **1. Zero-Key Legal Analysis** | Type: *"I was detained by police without being given grounds of arrest"* and tap **Analyze Issue**. | Returns verified **Article 22** & **Article 21** with verbatim legal excerpts, source provenance, and currency notice. |
+| **2. Multi-Turn Discussion** | In the deep dive section below the guidance, ask: *"What should I do first?"* | Generates step-by-step actionable legal advice, procedural remedies, and the **NALSA Toll-Free Helpline (15100)**. |
+| **3. Official PDF Receipt** | Click **Download Official PDF Receipt**. | Generates and downloads a cryptographically sealed PDF document containing metadata, case law, and verification hashes. |
+| **4. Speech Input (Voice-Led)** | Click the 🎤 **Speak** button and speak your legal question. | Audio waveform pulses, transcribes user voice, detects language, and reads out the legal guidance aloud. |
+| **5. Search & Verify Tool** | Navigate to the **Search & Verify** tab, search `freedom of speech`, or test Article `21` vs `9999`. | Verified article returns green badge with verbatim quote matches; non-existent Article 9999 is flagged `exists: false`. |
+| **6. Knowledge Base Setup** | Navigate to **Setup & Knowledge Base** $\rightarrow$ Click **Set up knowledge base**. | Bootstraps 22 constitutional articles and 100 Supreme Court case chunks with live progress animation. |
 
 ---
 
-## 🛠️ Local Development
+## 🌟 Key Technical Innovations
+
+```
+                     ┌────────────────────────────────────────────────────────┐
+                     │            User Device (Web App / Mobile)              │
+                     │  - Voice Input (Audio Recording & Waveform Feedback)   │
+                     │  - Multi-Turn Discussion Thread                        │
+                     │  - 6-Language Dynamic UI Switcher                      │
+                     └───────────────────────────┬────────────────────────────┘
+                                                 │
+                                                 ▼
+                     ┌────────────────────────────────────────────────────────┐
+                     │          FastAPI Application Core (Port 8000)          │
+                     │  - REST API Engine (68 Canonical Endpoints)            │
+                     │  - Single-Page Web App Static Hosting Engine           │
+                     └───────┬───────────────────┬────────────────────┬───────┘
+                             │                   │                    │
+              ┌──────────────┴─────┐      ┌──────┴────────┐    ┌──────┴────────┐
+              ▼                    ▼      ▼               ▼    ▼               ▼
+      ┌──────────────┐     ┌──────────────┐       ┌──────────────┐     ┌──────────────┐
+      │  SQLite FTS5 │     │   Sentence   │       │ Groq Whisper │     │ Cryptographic│
+      │ Lexical Store│     │ Transformers │       │   STT & TTS  │     │  PDF Receipt │
+      │ (Fast BM25)  │     │ Vector Store │       │ (Multilingual│     │  Generator   │
+      └──────────────┘     └──────────────┘       └──────────────┘     └──────────────┘
+```
+
+### 1. Zero-Hallucination Anti-Fabrication Guarantee
+- Traditional LLMs frequently fabricate Indian case citations and section numbers.
+- LegalEase uses a **Two-Tier Verification Guardrail**:
+  1. **Lexical & Vector Retrieval**: Candidate sections and precedents are queried from SQLite FTS5 (BM25) and Sentence-Transformers local embeddings.
+  2. **Deterministic Quote Matcher**: Every cited quote in the AI output is cross-referenced with character-level accuracy against the authoritative source dataset (`nisaar/Constitution_Of_India_Instruction_Set`). Any unverified mention is pruned before display.
+
+### 2. Multi-Turn Legal Deep Dive & Context Memory
+- Beyond one-shot Q&A, users can converse with LegalEase in deep dive threads.
+- Remembers legal context, documents user-provided facts, and synthesizes practical legal actions:
+  - Immediate police or FIR procedures.
+  - Right to free legal aid under the Legal Services Authorities Act 1987.
+  - NALSA National Legal Helpline: **15100**.
+
+### 3. Native Multilingual Support (6 Languages)
+- Fully localized interface, prompts, and outputs across:
+  - **English (en)**
+  - **हिन्दी / Hindi (hi)**
+  - **বাংলা / Bengali (bn)**
+  - **मराठी / Marathi (mr)**
+  - **ಕನ್ನಡ / Kannada (kn)**
+  - **മലയാളം / Malayalam (ml)**
+- Includes bundled Google Noto Sans font families (`Devanagari`, `Bengali`, `Kannada`, `Malayalam`) to eliminate square missing glyphs ("tofu") across all devices and PDF exports.
+
+### 4. Official PDF Receipt & Court Brief Builder
+- Produces verifiable, downloadable PDF receipts for citizens containing:
+  - Unique Analysis ID and Timestamp.
+  - Complete transcript of user query.
+  - Cited Constitutional Articles and Court Holdings.
+  - SHA-256 cryptographic provenance hash for court and legal aid submission.
+
+---
+
+## 🔒 Privacy & DPDP Act 2023 Compliance
+
+LegalEase is strictly aligned with the **Digital Personal Data Protection (DPDP) Act 2023**:
+- **Automatic PII Redaction**: All Aadhaar numbers (`XXXX-XXXX-XXXX`), 10-digit phone numbers, PAN IDs, and email addresses are masked prior to metadata storage.
+- **Explicit User Consent**: Storage of anonymized query metadata requires user consent (`consent_to_store: true`).
+- **One-Tap Right to Erasure**: Users can permanently wipe their query logs and reset session state with one click (`DELETE /users/{user_id}/data`).
+- **Zero Secret Leakage**: No hardcoded API keys exist in source code or client bundles.
+
+---
+
+## 🛠️ Complete Local Development Guide
 
 ### Prerequisites
-- Node.js $\ge 20$ (v22+ recommended)
-- Python 3.11+
+- Python 3.11+ (Python 3.12 / 3.13 fully supported)
+- Node.js $\ge 20$ (for mobile development)
 - Git
 
-### 1. Backend Setup
+### Running the Python Backend & Web App
 ```bash
-# Create and activate virtual environment
+# 1. Clone repository
+git clone https://github.com/adarsh-aur/LegalEase-App.git
+cd LegalEase-App
+
+# 2. Setup virtual environment (recommended)
 python -m venv .venv
 source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 
-# Install dependencies
+# 3. Install requirements
 pip install -r requirements.txt
 
-# Run FastAPI backend
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+# 4. Optional: Set your Groq API key in .env for live LLM synthesis
+# echo GROQ_API_KEY=gsk_your_key_here >> .env
+
+# 5. Launch server
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-### 2. Frontend Mobile / Web Setup
+### Running Mobile Frontend via Expo Go
 ```bash
 cd mobile
-
-# Install dependencies
 npm install --legacy-peer-deps
-
-# Start Expo development server (Web, Android, iOS)
-npm run web      # Opens Expo Web in browser
-npm run start    # Opens Expo DevTools for mobile simulator/device
-npm run test     # Runs Jest test suite (10 suites, 27 tests)
-npm run typecheck # Strict TypeScript validation (0 errors)
+npx expo start
 ```
+Scan the terminal QR code with **Expo Go** on Android or iOS.
 
 ---
 
-## 🌐 Cloudflare Edge Deployment
+## 📡 API Directory (Selected Highlights of 68 Endpoints)
 
-The backend edge layer is deployed on Cloudflare Workers using Wrangler:
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/health` | System liveness, SQLite record counts, font readiness, and TTS status |
+| `GET` | `/setup/status` | System readiness, active API keys, and feature availability |
+| `POST` | `/setup/bootstrap` | One-click dataset ingestion and vector index construction |
+| `POST` | `/analyze-issue` | Core legal RAG pipeline: language detection, retrieval & verified guidance |
+| `POST` | `/chat/turn` | Multi-turn deep dive conversation thread with contextual legal memory |
+| `POST` | `/search/constitution` | Hybrid FTS5 + vector search across Constitutional provisions |
+| `POST` | `/verify/article` | Deterministic verification of Constitutional article numbers and quotes |
+| `POST` | `/verify/case` | Case law citation verification against Supreme Court judgements |
+| `POST` | `/receipt` | Generates official PDF legal receipt with SHA-256 seal |
+| `GET` | `/receipt/{id}/download` | Downloads generated PDF receipt |
+| `POST` | `/tts` | Speech synthesis for legal guidance readout |
+| `DELETE` | `/users/{id}/data` | DPDP Act compliant permanent user data deletion |
 
-```bash
-# Check edge worker status
-npx wrangler whoami
-
-# Deploy updated edge worker
-npx wrangler deploy
-```
-
----
-
-## 🔒 Privacy, Security & DPDP Act Compliance
-
-1. **Digital Personal Data Protection (DPDP) Act 2023**:
-   - PII redactor automatically scrubs Aadhaar numbers (`XXXX-XXXX-XXXX`), 10-digit mobile phone numbers, PAN cards, and emails before saving metadata.
-   - User consent is mandatory (`consent_to_store: true`).
-   - One-tap data erasure (`DELETE /users/{user_id}/data`).
-2. **Zero Hardcoded Secrets**:
-   - Live API tokens are never tracked in version control or baked into Docker layers.
-   - All runtime keys are supplied via environment variables (`GROQ_API_KEY`, `HF_TOKEN`).
+Explore the complete interactive API documentation at **[http://localhost:8000/docs](http://localhost:8000/docs)**.
 
 ---
 
-## 📜 Canonical REST API Directory (56 Endpoints)
+## 👥 Contributors & Acknowledgements
 
-| # | Method | Path | Purpose |
-|---|---|---|---|
-| 1 | `GET` | `/health` | System liveness, DB integrity, font check |
-| 2 | `GET` | `/compliance/allowlist` | Permitted outbound network destinations |
-| 3 | `GET` | `/compliance/report` | Outbound request audit log |
-| 4 | `GET` | `/models/available` | Candidate Groq models |
-| 5 | `POST` | `/models/select` | Benchmark and select LLM/STT models |
-| 6 | `GET` | `/models/selected` | View currently selected models |
-| 7 | `GET` | `/datasets/candidates` | Candidate dataset discovery |
-| 8 | `POST` | `/datasets/select` | Select constitution & case datasets |
-| 9 | `GET` | `/datasets/selected` | View currently selected datasets |
-| 10 | `POST` | `/ingest/constitution` | Ingest Indian Constitution database |
-| 11 | `POST` | `/ingest/cases` | Ingest Supreme Court judgments |
-| 12 | `GET` | `/ingest/status` | Current knowledge base vector & row counts |
-| 13 | `POST` | `/transcribe` | Multilingual STT audio transcription |
-| 14 | `POST` | `/translate/to-english` | Translate any Indic language to English |
-| 15 | `POST` | `/retrieve/constitution` | Vector retrieval of constitutional articles |
-| 16 | `POST` | `/retrieve/cases` | Vector retrieval of judicial precedents |
-| 17 | `POST` | `/validate/constitutional` | Validate legal claims against Constitution |
-| 18 | `POST` | `/validate/precedent` | Revalidate findings against precedents |
-| 19 | `POST` | `/translate/from-english` | Translate English legal guidance to target language |
-| 20 | `POST` | `/analyze-issue` | Full text RAG analysis in citizen's language |
-| 21 | `POST` | `/receipt` | Build cryptographically-verified PDF receipt |
-| 22 | `GET` | `/receipt/{receipt_id}/download` | Download official PDF receipt |
-| 23 | `GET` | `/languages` | List 6 supported Indic languages and capabilities |
-| 24 | `POST` | `/language/detect` | Automatic language & script detection |
-| 25 | `POST` | `/search/constitution` | Search verified constitutional provisions |
-| 26 | `POST` | `/search/cases` | Search verified case records |
-| 27 | `GET` | `/constitution/articles/{article_no}` | Verbatim lookup of specific constitutional Article |
-| 28 | `GET` | `/cases/{record_id}` | Verbatim lookup of judicial precedent record |
-| 29 | `POST` | `/verify/article` | Strict article existence & verbatim quote verification |
-| 30 | `POST` | `/verify/case` | Strict case existence & citation verification |
-| 31 | `POST` | `/verify/citations` | Batch citation checker for free legal text |
-| 32 | `GET` | `/voices` | List available speech synthesis voices |
-| 33 | `GET` | `/voices/{voice_id}/sample` | Audio sample preview of speech voice |
-| 34 | `GET` | `/users/{user_id}/preferences` | Retrieve user language & voice preferences |
-| 35 | `PUT` | `/users/{user_id}/preferences` | Update user language & speech rate preferences |
-| 36 | `POST` | `/tts` | Synthesize text to speech |
-| 37 | `GET` | `/audio/{audio_id}` | Stream synthesized audio |
-| 38 | `POST` | `/voice/command` | Spoken conversational control command interpreter |
-| 39 | `POST` | `/voice/analyze` | End-to-end voice query analysis portal |
-| 40 | `POST` | `/tts/select` | Select best TTS engine per language |
-| 41 | `GET` | `/tts/selected` | View currently selected TTS engines |
-| 42 | `POST` | `/metadata/record` | Store anonymized DPDP-compliant query metadata |
-| 43 | `GET` | `/metadata/{metadata_id}` | View specific metadata record |
-| 44 | `GET` | `/metadata` | List metadata records for user |
-| 45 | `GET` | `/analyses/{analysis_id}` | Retrieve stored legal analysis |
-| 46 | `POST` | `/ingest/reset` | Wipe knowledge base collections |
-| 47 | `DELETE` | `/users/{user_id}/data` | DPDP erasure: wipe user data and rotate ID |
-| 48 | `GET` | `/` | Web application root / main screen |
-| 49 | `GET` | `/setup/status` | Setup readiness, key checks, and KB status |
-| 50 | `POST` | `/setup/bootstrap` | One-click automated setup bootstrap |
-| 51 | `GET` | `/setup/jobs/{job_id}` | Poll asynchronous bootstrap job progress |
-| 52 | `GET` | `/datasets/manual-manifest` | Manifest of offline/manual datasets |
-| 53 | `POST` | `/ingest/manual` | Ingest local manual dataset files |
-| 54 | `POST` | `/ingest/upload` | Upload and ingest external legal datasets |
-| 55 | `GET` | `/scrape/sources` | Public source registry & robots.txt status |
-| 56 | `POST` | `/ingest/scrape` | Scrape authorized public legal portal |
+- **Developed for:** WisprFlow × Scaler National AI Hackathon
+- **Datasets & Grounding:**
+  - *Constitution of India Instruction Set* (nisaar / Apache-2.0)
+  - *Chunked Indian Supreme Court Judgements* (vihaannnn / MIT)
+  - *KanoonGPT Indian Case Laws*
+- **Speech & Embedding Models:**
+  - Groq Whisper-large-v3
+  - BAAI/bge-small-en-v1.5 / Sentence-Transformers
+  - Piper Indic Voices
 
 ---
 
-## ⚖️ Legal Disclaimer
-
-*LegalEase is an automated informational service designed to facilitate access to public legal documents, constitutional provisions, and judicial precedents. It does not constitute formal legal counsel, advocacy, or advice. Citizens facing legal proceedings should consult a qualified advocate registered with the Bar Council of India.*
-
----
-
-## 📄 License & Attribution
-
-- Built under the Open Bharat Digital Public Goods Initiative.
-- Contains public records from the **Constitution of India (Legislative Department, Ministry of Law and Justice)** and **Supreme Court of India Case Judgments**.
-- Font typography powered by **Google Noto Sans** under the SIL Open Font License.
+<div align="center">
+  <sub>Built with ❤️ for Indian Citizens and Legal Practitioners. Zero Hallucination. Verifiable Justice.</sub>
+</div>
