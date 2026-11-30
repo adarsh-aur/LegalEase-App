@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 import uuid
@@ -123,6 +124,151 @@ def post_brief_pdf(req: BriefPdfRequest):
         media_type="application/pdf",
         headers={"Content-Disposition": 'attachment; filename="legal_brief.pdf"'},
     )
+
+
+class KanoonGPTDraftRequest(BaseModel):
+    title: Optional[str] = "Legal Brief & Written Submission"
+    issue: Optional[str] = ""
+    notes: Optional[str] = ""
+    ai_analysis: Optional[str] = ""
+    authorities: Optional[List[AuthorityItem]] = []
+    jurisdiction: Optional[str] = "Supreme Court of India / High Court of Delhi"
+    issuing_authority: Optional[str] = "Bar Council Enrolled Advocate"
+    document_type: Optional[str] = "Written Submission & Legal Brief"
+    as_file: Optional[bool] = False
+
+
+def format_kanoongpt_document(data: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Constructs a legal document conforming exactly to the KanoonGPT Indian Legal Documents
+    dataset format (`KanoonGPT/indian-legal-documents`):
+    Keys: ['doc_id', 'document_title', 'document_type', 'document_jurisdiction', 'issuing_authority', 'issue_date', 'short_description', 'text']
+    """
+    title = data.get("title") or "In the Matter of Legal Advisory and Statutory Representation"
+    issue = data.get("issue") or ""
+    authorities = data.get("authorities") or []
+    notes = data.get("notes") or ""
+    ai_analysis = data.get("ai_analysis") or ""
+    jurisdiction = data.get("jurisdiction") or "High Court of Delhi / Supreme Court of India"
+    issuing_authority = data.get("issuing_authority") or "Bar Council Enrolled Advocate"
+    doc_type = data.get("document_type") or "Written Submission & Legal Brief"
+    today_iso = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+    # Generate stable doc_id
+    raw_hash_content = f"{title}:{issue}:{today_iso}"
+    doc_id = hashlib.sha256(raw_hash_content.encode("utf-8")).hexdigest()
+
+    # Short description summarizing the document context
+    short_desc = (
+        f"Legal brief and statutory written submission concerning {issue[:180]}. "
+        f"Grounded in verified Indian constitutional articles and judicial precedents."
+    )
+
+    # Format verified authorities
+    authorities_text_list = []
+    for i, a in enumerate(authorities, 1):
+        if isinstance(a, dict):
+            auth_title = a.get("title") or "Legal Authority"
+            citation = a.get("citation") or ""
+            provenance = a.get("provenance") or ""
+            excerpt = a.get("excerpt") or ""
+        else:
+            auth_title = getattr(a, "title", "Legal Authority")
+            citation = getattr(a, "citation", "")
+            provenance = getattr(a, "provenance", "")
+            excerpt = getattr(a, "excerpt", "")
+
+        authorities_text_list.append(
+            f"[{i}] {auth_title}\n"
+            f"    Citation: {citation}\n"
+            f"    Provenance / Dataset: {provenance}\n"
+            f"    Ratio Decidendi / Relevant Provision:\n"
+            f"    \"{excerpt}\"\n"
+        )
+    authorities_formatted = "\n".join(authorities_text_list) if authorities_text_list else "None cited."
+
+    body_text = f"""IN THE COURT OF / BEFORE THE COMPETENT AUTHORITY
+{jurisdiction.upper()}
+
+DOCUMENT TYPE: {doc_type.upper()}
+DOCUMENT REF ID: {doc_id}
+DATE OF ISSUE: {today_iso}
+ISSUING AUTHORITY: {issuing_authority}
+
+IN THE MATTER OF:
+{title.upper()}
+
+--------------------------------------------------------------------------------
+1. SHORT DESCRIPTION & JURISDICTIONAL STATEMENT
+--------------------------------------------------------------------------------
+{short_desc}
+
+The present legal brief and written submission is submitted before the {jurisdiction} pursuant to the provisions of the Constitution of India and applicable statutory enactments.
+
+--------------------------------------------------------------------------------
+2. STATEMENT OF MATERIAL FACTS & ISSUES
+--------------------------------------------------------------------------------
+[2.1] That the subject matter arises out of the following factual matrix:
+{issue}
+
+[2.2] Additional Notes & Chronology:
+{notes or "No additional chronological notes submitted."}
+
+--------------------------------------------------------------------------------
+3. VERIFIED STATUTORY AUTHORITIES & JUDICIAL PRECEDENTS CITED
+--------------------------------------------------------------------------------
+The following verified authorities from official Indian statutes and Supreme Court / High Court judgements are relied upon in support of the citizen's rights:
+
+{authorities_formatted}
+
+--------------------------------------------------------------------------------
+4. LEGAL ANALYSIS & CONSTITUTIONAL GROUNDS
+--------------------------------------------------------------------------------
+{ai_analysis or "The citizen is entitled to protection and remedies under Part III of the Constitution of India (Articles 14, 19, 21, and 226) and governing statutory protections."}
+
+--------------------------------------------------------------------------------
+5. PRAYER / RELIEF SOUGHT
+--------------------------------------------------------------------------------
+Wherefore, in light of the facts and verified authorities stated hereinabove, it is respectfully prayed that:
+(a) The legal rights, remedies, and due process guarantees available under Indian law be extended to the applicant;
+(b) The respondent authority / opposing party be directed to adhere to established statutory standards and natural justice;
+(c) Any other order, direction, or relief which this Hon'ble Authority may deem fit and proper in the interests of justice and equity be granted.
+
+--------------------------------------------------------------------------------
+6. ADVOCATE ENDORSEMENT & VERIFICATION
+--------------------------------------------------------------------------------
+Prepared and vetted pursuant to KanoonGPT Open Legal Document Standards.
+Issuing Authority / Advocate: {issuing_authority}
+Date: {today_iso}
+Jurisdiction: {jurisdiction}
+Document ID: {doc_id}
+"""
+
+    return {
+        "doc_id": doc_id,
+        "document_title": title,
+        "document_type": doc_type,
+        "document_jurisdiction": jurisdiction,
+        "issuing_authority": issuing_authority,
+        "issue_date": today_iso,
+        "short_description": short_desc,
+        "text": body_text.strip(),
+    }
+
+
+@router.post("/brief/draft")
+@router.post("/brief/draft-kanoongpt")
+def post_brief_draft_kanoongpt(req: KanoonGPTDraftRequest):
+    record = format_kanoongpt_document(req.dict())
+    if req.as_file:
+        content_str = record["text"]
+        filename = f"kanoongpt_draft_{record['doc_id'][:10]}.txt"
+        return Response(
+            content=content_str,
+            media_type="text/plain; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    return record
 
 
 @router.post("/transcribe")

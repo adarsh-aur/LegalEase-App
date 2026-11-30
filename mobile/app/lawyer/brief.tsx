@@ -23,6 +23,7 @@ import {
 } from 'lucide-react-native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import * as FileSystem from 'expo-file-system/legacy';
 import { theme } from '@/theme/tokens';
 import { neo } from '@/theme/neo';
 import { typography } from '@/theme/typography';
@@ -32,7 +33,7 @@ import { NeoButton } from '@/ui/NeoButton';
 import { Banner } from '@/ui/Banner';
 import { useTranslation } from '@/i18n';
 import { useSessionStore, BriefItem } from '@/state/session';
-import { analyzeIssue, transcribeAudio } from '@/api/endpoints';
+import { analyzeIssue, transcribeAudio, exportBriefDraftKanoonGPT, KanoonGPTDocument } from '@/api/endpoints';
 import { getActiveBaseUrl } from '@/api/client';
 import { useSettingsStore } from '@/state/settings';
 import { soundEffects } from '@/audio/sounds';
@@ -66,6 +67,8 @@ export default function LawyerBriefScreen() {
   const [aiAnalysis, setAiAnalysis] = useState('');
   const [loadingAi, setLoadingAi] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [exportingDraft, setExportingDraft] = useState(false);
+  const [generatedDraft, setGeneratedDraft] = useState<KanoonGPTDocument | null>(null);
   const [readingAloud, setReadingAloud] = useState(false);
   const [autoReadout, setAutoReadout] = useState(false);
   const [recordingField, setRecordingField] = useState<DictateField | null>(null);
@@ -271,6 +274,58 @@ export default function LawyerBriefScreen() {
     }
   }, [matterTitle, issueText, briefItems, notes, aiAnalysis, userId, buildHtml]);
 
+  const handleExportKanoonGPTDraft = useCallback(async () => {
+    setExportingDraft(true);
+    setErrorMsg(null);
+    try {
+      const payload = {
+        title: matterTitle || 'Written Submission & Legal Brief',
+        issue: issueText || '(Not specified)',
+        notes: notes || undefined,
+        ai_analysis: aiAnalysis || undefined,
+        authorities: briefItems.map((item) => ({
+          title: item.title,
+          citation: item.citation,
+          provenance: item.provenance,
+          excerpt: item.excerpt,
+        })),
+        jurisdiction: 'Supreme Court of India / High Court of Delhi',
+        issuing_authority: 'Bar Council Enrolled Advocate',
+        document_type: 'Written Submission & Legal Brief',
+      };
+
+      const doc = await exportBriefDraftKanoonGPT(payload);
+      setGeneratedDraft(doc);
+
+      if (Platform.OS === 'web') {
+        const blob = new Blob([doc.text], { type: 'text/plain;charset=utf-8' });
+        const blobUrl = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = `kanoongpt_draft_${doc.doc_id.slice(0, 10)}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(blobUrl);
+        soundEffects.play('download');
+      } else {
+        const fileUri = `${FileSystem.cacheDirectory}kanoongpt_draft_${doc.doc_id.slice(0, 10)}.txt`;
+        await FileSystem.writeAsStringAsync(fileUri, doc.text, {
+          encoding: FileSystem.EncodingType.UTF8,
+        });
+        soundEffects.play('download');
+        const canShare = await Sharing.isAvailableAsync();
+        if (canShare) {
+          await Sharing.shareAsync(fileUri, { mimeType: 'text/plain', UTI: 'public.plain-text' });
+        }
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Draft export failed.');
+    } finally {
+      setExportingDraft(false);
+    }
+  }, [matterTitle, issueText, notes, aiAnalysis, briefItems]);
+
   const handleRemoveItem = (id: string) => {
     Alert.alert('Remove from brief?', '', [
       { text: 'Cancel', style: 'cancel' },
@@ -469,6 +524,22 @@ export default function LawyerBriefScreen() {
           {/* Read aloud & Export buttons */}
           <View style={styles.bottomButtons}>
             <NeoButton
+              label={exportingDraft ? 'Generating Draft...' : 'Export as Draft (KanoonGPT Format)'}
+              icon={FileText}
+              tone="primary"
+              loading={exportingDraft}
+              onPress={handleExportKanoonGPTDraft}
+              style={styles.actionBtn}
+            />
+            <NeoButton
+              label="Export as PDF"
+              icon={Printer}
+              tone="neutral"
+              loading={exporting}
+              onPress={handleExport}
+              style={styles.actionBtn}
+            />
+            <NeoButton
               label={readingAloud ? 'Reading Aloud...' : 'Read Brief Aloud'}
               icon={Volume2}
               tone="neutral"
@@ -476,15 +547,53 @@ export default function LawyerBriefScreen() {
               onPress={handleReadBriefAloud}
               style={styles.actionBtn}
             />
-            <NeoButton
-              label="Export as PDF"
-              icon={Printer}
-              tone="primary"
-              loading={exporting}
-              onPress={handleExport}
-              style={styles.actionBtn}
-            />
           </View>
+
+          {/* KanoonGPT Draft View if generated */}
+          {generatedDraft && (
+            <NeoCard style={{ padding: theme.spacing.md, marginTop: 12 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+                <FileText size={18} color={theme.primary} style={{ marginRight: 8 }} />
+                <Text style={[typography.bodyStrong('en'), { color: theme.ink, flex: 1 }]}>
+                  KanoonGPT Draft Ready (ID: {generatedDraft.doc_id.slice(0, 8)})
+                </Text>
+              </View>
+              <Text style={[typography.caption('en'), { color: theme.primary, fontWeight: '600' }]}>
+                {generatedDraft.document_type} · {generatedDraft.document_jurisdiction}
+              </Text>
+              <Text
+                style={[
+                  typography.caption('en'),
+                  { color: theme.inkMuted, marginTop: 6, fontStyle: 'italic' },
+                ]}
+              >
+                {generatedDraft.short_description}
+              </Text>
+              <View
+                style={{
+                  backgroundColor: theme.bg,
+                  padding: 10,
+                  borderRadius: 10,
+                  marginTop: 8,
+                  maxHeight: 200,
+                }}
+              >
+                <ScrollView nestedScrollEnabled>
+                  <Text
+                    style={{
+                      fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+                      fontSize: 11,
+                      color: theme.ink,
+                      lineHeight: 16,
+                    }}
+                    selectable
+                  >
+                    {generatedDraft.text}
+                  </Text>
+                </ScrollView>
+              </View>
+            </NeoCard>
+          )}
         </ScrollView>
       </View>
     </SafeAreaView>

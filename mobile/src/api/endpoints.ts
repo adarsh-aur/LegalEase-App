@@ -535,3 +535,34 @@ export async function searchLawyers(query: string): Promise<{ results: any[] }> 
   });
 }
 
+// Legal Brief Draft Exporter (KanoonGPT Open Legal Documents Standard)
+export interface KanoonGPTDocument {
+  doc_id: string;
+  document_title: string;
+  document_type: string;
+  document_jurisdiction: string;
+  issuing_authority: string;
+  issue_date: string;
+  short_description: string;
+  text: string;
+}
+
+export async function exportBriefDraftKanoonGPT(payload: {
+  title?: string;
+  issue?: string;
+  notes?: string;
+  ai_analysis?: string;
+  authorities?: any[];
+  jurisdiction?: string;
+  issuing_authority?: string;
+  document_type?: string;
+  as_file?: boolean;
+}): Promise<KanoonGPTDocument> {
+  return request<KanoonGPTDocument>('/brief/draft-kanoongpt', {
+    method: 'POST',
+    body: payload,
+    timeoutMs: 15000,
+  });
+}
+
+

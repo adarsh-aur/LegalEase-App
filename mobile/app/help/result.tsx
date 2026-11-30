@@ -55,6 +55,7 @@ import {
   requestTts,
   sendChatTurn,
   ChatTurnResponse,
+  transcribeAudio,
 } from '@/api/endpoints';
 import {
   startAudioRecording,
@@ -108,6 +109,7 @@ export default function ResultScreen() {
   const [discussion, setDiscussion] = useState<DiscussionTurn[]>([]);
   const [followUpInput, setFollowUpInput] = useState('');
   const [discussionLoading, setDiscussionLoading] = useState(false);
+  const [discussionMicState, setDiscussionMicState] = useState<'idle' | 'recording' | 'processing'>('idle');
 
   const playerRef = useRef<LegalAudioPlayer | null>(null);
   const recordingUriRef = useRef<string | null>(null);
@@ -363,6 +365,65 @@ export default function ResultScreen() {
       setDiscussionLoading(false);
     }
   }, [analysis, userId, voiceOutputEnabled, speakingRate, voiceTone]);
+
+  // Deep dive voice question handler: transcribes voice and directly ties question
+  // to the saved analyze metadata context window using the LSTM neural tracker (Problem b)
+  const handleSpeakQuestion = useCallback(async () => {
+    if (discussionMicState !== 'idle' || discussionLoading) return;
+    const granted = await requestMicPermissions();
+    if (!granted) {
+      setErrorBanner('Microphone permission required for voice question.');
+      return;
+    }
+
+    setDiscussionMicState('recording');
+    try {
+      await startAudioRecording();
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+    } catch {}
+
+    setDiscussionMicState('processing');
+    let audio: RecordedAudio | null = null;
+    try {
+      audio = await stopAudioRecording();
+      if (!audio) throw new Error('No audio captured');
+
+      const fd = new FormData();
+      appendAudioToFormData(fd, 'audio', audio);
+      fd.append('user_id', userId);
+
+      const transRes = await transcribeAudio(fd);
+      const text = transRes?.text?.trim();
+      if (text) {
+        const lower = text.toLowerCase();
+        if (lower.includes('read again') || lower.includes('replay') || lower.includes('fir se')) {
+          await handleReplay();
+        } else if (lower === 'stop' || lower === 'pause' || lower === 'ruk') {
+          handleStop();
+        } else if (lower.includes('receipt') || lower.includes('download')) {
+          await handleDownloadReceipt();
+        } else {
+          // Send to deep dive analysis tied to saved metadata via LSTM
+          await handleFollowUp(text);
+        }
+      } else {
+        setErrorBanner('Could not understand speech. Please try speaking again.');
+      }
+    } catch (err: any) {
+      setErrorBanner(err.message || 'Voice speech recognition failed.');
+    } finally {
+      if (audio) cleanupAudioFile(audio);
+      setDiscussionMicState('idle');
+    }
+  }, [
+    discussionMicState,
+    discussionLoading,
+    userId,
+    handleFollowUp,
+    handleReplay,
+    handleStop,
+    handleDownloadReceipt,
+  ]);
 
   const handleVoiceCommand = useCallback(async () => {
     if (voiceCmdState !== 'idle') return;
@@ -790,8 +851,23 @@ export default function ResultScreen() {
                     if (followUpInput.trim()) handleFollowUp(followUpInput);
                   }}
                   returnKeyType="send"
-                  editable={!discussionLoading}
+                  editable={!discussionLoading && discussionMicState === 'idle'}
                 />
+                <TouchableOpacity
+                  style={[
+                    styles.micSlotBtn,
+                    discussionMicState === 'recording' && styles.micSlotBtnRecording,
+                    (discussionLoading || discussionMicState === 'processing') && { opacity: 0.5 },
+                  ]}
+                  disabled={discussionLoading || discussionMicState === 'processing'}
+                  onPress={handleSpeakQuestion}
+                  accessibilityLabel="Speak follow-up question"
+                >
+                  <Mic
+                    size={18}
+                    color={discussionMicState === 'recording' ? theme.white : theme.primary}
+                  />
+                </TouchableOpacity>
                 <TouchableOpacity
                   style={[
                     styles.sendBtn,
@@ -834,7 +910,7 @@ export default function ResultScreen() {
             <NeoButton
               label="New Question"
               icon={Plus}
-              tone="primary"
+              tone="neutral"
               onPress={() => {
                 setCurrentAnalysis(null);
                 router.replace('/help');
@@ -843,16 +919,16 @@ export default function ResultScreen() {
             />
             <NeoButton
               label={
-                voiceCmdState === 'recording'
-                  ? 'Listening...'
-                  : voiceCmdState === 'processing'
-                  ? 'Processing...'
-                  : 'Voice Command'
+                discussionMicState === 'recording'
+                  ? 'Listening to question...'
+                  : discussionMicState === 'processing'
+                  ? 'Transcribing & Analyzing...'
+                  : 'Voice Deep Dive'
               }
               icon={Mic}
-              tone="neutral"
-              loading={voiceCmdState === 'processing'}
-              onPress={handleVoiceCommand}
+              tone="primary"
+              loading={discussionMicState === 'processing' || discussionLoading}
+              onPress={handleSpeakQuestion}
               style={styles.actionBtn}
             />
           </View>
@@ -1184,6 +1260,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     fontSize: 14,
     color: theme.ink,
+  },
+  micSlotBtn: {
+    width: 44,
+    height: 44,
+    backgroundColor: theme.primaryTint,
+    borderRadius: theme.radius.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: theme.outline,
+  },
+  micSlotBtnRecording: {
+    backgroundColor: theme.danger,
+    borderColor: theme.danger,
   },
   sendBtn: {
     width: 44,

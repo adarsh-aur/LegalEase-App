@@ -5,6 +5,10 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.lang.detect import detect_language
+from app.nlp.lstm_context import (
+    generate_lstm_deep_dive_turn,
+    get_saved_analysis_metadata,
+)
 from app.rag.validate import translate_from_english
 from app.verify.records import (
     get_chat_session,
@@ -99,7 +103,18 @@ async def post_chat_turn(req: ChatTurnRequest):
     if lang not in ("en", "hi", "mr", "bn", "kn", "ml"):
         lang = "en"
 
-    # 2. Retrieve existing session
+    # 2. Check if this turn is tied to saved analyze metadata (Problem b: LSTM context tracking)
+    saved_meta = get_saved_analysis_metadata(req.session_id)
+    if saved_meta:
+        lstm_resp = generate_lstm_deep_dive_turn(
+            session_id=req.session_id,
+            user_id=req.user_id,
+            message=req.message,
+            lang=lang,
+        )
+        return ChatTurnResponse(**lstm_resp)
+
+    # 3. Retrieve existing session
     session = get_chat_session(req.session_id)
     if session:
         turn_index = session["turn_count"] + 1
