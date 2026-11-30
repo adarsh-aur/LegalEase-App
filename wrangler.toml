@@ -6,8 +6,10 @@ account_id = "25cc09f3540926c1137d77091dbd65bc"
 [assets]
 directory = "./app/static"
 binding = "ASSETS"
+not_found_handling = "single-page-application"
 
 [vars]
+API_ORIGIN = ""
 ENVIRONMENT = "production"
 ALLOW_PUBLIC_SCRAPING = "false"
 SCRAPE_DELAY_SECONDS = "2"

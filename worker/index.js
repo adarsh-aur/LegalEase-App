@@ -170,8 +170,7 @@ async function callGroqChat(apiKey, model, messages, jsonMode = false) {
   return resJson.choices?.[0]?.message?.content || "";
 }
 
-export default {
-  async fetch(request, env, ctx) {
+async function handle(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
     const method = request.method;
@@ -1180,5 +1179,33 @@ Respond strictly in JSON format with keys:
 
     // Catch-all
     return jsonResponse({ error: "Endpoint not found", path }, 404);
+}
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client, X-Request-Id",
+  "Access-Control-Expose-Headers": "X-Request-Id, Content-Disposition",
+};
+
+function withCors(res) {
+  const h = new Headers(res.headers);
+  for (const [k, v] of Object.entries(CORS)) h.set(k, v);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+    const url = new URL(request.url);
+    const isStatic = url.pathname === "/" || url.pathname === "/index.html" ||
+      url.pathname.startsWith("/_expo/") || url.pathname.startsWith("/assets/") ||
+      url.pathname === "/styles.css" || url.pathname === "/app.js" || url.pathname === "/favicon.ico";
+    // Real API lives on FastAPI; the stubs below are only a fallback when API_ORIGIN is unset.
+    if (env.API_ORIGIN && !isStatic) {
+      const target = new URL(url.pathname + url.search, env.API_ORIGIN);
+      return withCors(await fetch(new Request(target, request)));
+    }
+    return withCors(await handle(request, env, ctx));
   },
 };
