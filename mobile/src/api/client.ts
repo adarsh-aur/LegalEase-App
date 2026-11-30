@@ -15,7 +15,11 @@ export function defaultBaseUrl(): string {
     return devPorts.includes(port) ? `${protocol}//${hostname}:8000` : origin; // else same-origin (FastAPI/Worker)
   }
   if (Platform.OS === 'android' && !Device.isDevice) return 'http://10.0.2.2:8000';
-  const host = Constants.expoConfig?.hostUri?.split(':')[0];
+  const hostUri =
+    Constants.expoConfig?.hostUri ||
+    (Constants as any).manifest2?.extra?.expoClient?.hostUri ||
+    (Constants as any).manifest?.debuggerHost;
+  const host = hostUri ? hostUri.split(':')[0] : null;
   return host ? `http://${host}:8000` : 'http://127.0.0.1:8000';
 }
 

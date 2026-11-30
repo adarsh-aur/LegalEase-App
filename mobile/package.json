@@ -58,11 +58,12 @@
     "typescript-eslint": "^8.74.0"
   },
   "scripts": {
-    "start": "expo start",
+    "start": "node -r ./scripts/node20-polyfill.js node_modules/expo/bin/cli start",
+    "start:lan": "node -r ./scripts/node20-polyfill.js node_modules/expo/bin/cli start --lan",
     "reset-project": "node ./scripts/reset-project.js",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
-    "web": "expo start --web",
+    "android": "node -r ./scripts/node20-polyfill.js node_modules/expo/bin/cli start --android",
+    "ios": "node -r ./scripts/node20-polyfill.js node_modules/expo/bin/cli start --ios",
+    "web": "node -r ./scripts/node20-polyfill.js node_modules/expo/bin/cli start --web",
     "lint": "expo lint",
     "test": "jest",
     "typecheck": "tsc --noEmit"
