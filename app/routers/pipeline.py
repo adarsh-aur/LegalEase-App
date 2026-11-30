@@ -238,7 +238,7 @@ Wherefore, in light of the facts and verified authorities stated hereinabove, it
 --------------------------------------------------------------------------------
 6. ADVOCATE ENDORSEMENT & VERIFICATION
 --------------------------------------------------------------------------------
-Prepared and vetted pursuant to KanoonGPT Open Legal Document Standards.
+Prepared and vetted pursuant to Open Legal Document Practice Standards.
 Issuing Authority / Advocate: {issuing_authority}
 Date: {today_iso}
 Jurisdiction: {jurisdiction}
@@ -263,7 +263,7 @@ def post_brief_draft_kanoongpt(req: KanoonGPTDraftRequest):
     record = format_kanoongpt_document(req.dict())
     if req.as_file:
         content_str = record["text"]
-        filename = f"kanoongpt_draft_{record['doc_id'][:10]}.txt"
+        filename = f"legal_draft_{record['doc_id'][:10]}.txt"
         return Response(
             content=content_str,
             media_type="text/plain; charset=utf-8",

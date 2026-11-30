@@ -535,8 +535,8 @@ export async function searchLawyers(query: string): Promise<{ results: any[] }> 
   });
 }
 
-// Legal Brief Draft Exporter (KanoonGPT Open Legal Documents Standard)
-export interface KanoonGPTDocument {
+// Legal Brief Draft Exporter (Indian Legal Documents Standard)
+export interface LegalDraftDocument {
   doc_id: string;
   document_title: string;
   document_type: string;
@@ -546,8 +546,9 @@ export interface KanoonGPTDocument {
   short_description: string;
   text: string;
 }
+export type KanoonGPTDocument = LegalDraftDocument;
 
-export async function exportBriefDraftKanoonGPT(payload: {
+export async function exportBriefDraft(payload: {
   title?: string;
   issue?: string;
   notes?: string;
@@ -558,13 +559,14 @@ export async function exportBriefDraftKanoonGPT(payload: {
   issuing_authority?: string;
   document_type?: string;
   as_file?: boolean;
-}): Promise<KanoonGPTDocument> {
-  return request<KanoonGPTDocument>('/brief/draft-kanoongpt', {
+}): Promise<LegalDraftDocument> {
+  return request<LegalDraftDocument>('/brief/draft', {
     method: 'POST',
     body: payload,
     timeoutMs: 15000,
   });
 }
+export const exportBriefDraftKanoonGPT = exportBriefDraft;
 
 export async function exportBriefDraftPdf(payload: {
   title?: string;

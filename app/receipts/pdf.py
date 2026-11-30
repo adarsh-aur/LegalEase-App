@@ -538,7 +538,7 @@ def generate_kanoongpt_draft_pdf(data: Dict[str, Any]) -> bytes:
         pdf.add_page()
     pdf.set_font("NotoSans", "", 8)
     pdf.set_text_color(60, 60, 60)
-    pdf.cell(pdf.epw, 4, clean_pdf_str(f"Drafted as per {rules_line} & KanoonGPT Indian Legal Documents Standard."), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.cell(pdf.epw, 4, clean_pdf_str(f"Drafted as per {rules_line} & Indian Legal Documents Practice Standards."), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     pdf.cell(pdf.epw, 4, clean_pdf_str(f"Issuing Authority: {bar_council}"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     pdf.cell(pdf.epw, 4, clean_pdf_str(f"Date: {today_iso} | Jurisdiction: {state_name}, India | Ref: {doc_id}"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
