@@ -220,15 +220,19 @@ def verify_citations(
 
     # 4. Free text scan for Article mentions
     if text:
-        found_mentions = ARTICLE_REGEX.findall(text)
-        for mention in set(found_mentions):
+        found_mentions = set(ARTICLE_REGEX.findall(text))
+        for mention in found_mentions:
             v = verify_article(mention)
-            if not v["exists"] or v["status"] != "VERIFIED":
+            if v["exists"] and v["status"] == "VERIFIED":
+                verified_articles.append({"article_no": mention, "status": "VERIFIED", "record_id": v["record_id"]})
+            else:
                 all_verified = False
+                verified_articles.append({"article_no": mention, "status": "UNVERIFIED"})
                 unverified_mentions.append(f"Article {mention}")
 
     return {
         "all_verified": all_verified,
+        "checked_count": len(verified_articles) + len(verified_cases) + len(verified_quotes),
         "articles": verified_articles,
         "cases": verified_cases,
         "quotes": verified_quotes,

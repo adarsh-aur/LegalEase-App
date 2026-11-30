@@ -7,6 +7,8 @@ from app.verify.records import (
     get_case_record_by_id,
     search_constitution_fts,
     search_case_fts,
+    is_traffic_challan_query,
+    is_land_challan_query,
 )
 from app.verify.verifier import (
     verify_record_integrity,
@@ -121,6 +123,10 @@ def search_constitution(
             dropped_unverified += 1
             continue
 
+        # Domain collision check: traffic challans must never match human trafficking Article 23
+        if is_traffic_challan_query(query_en) and (rec.get("article_no") == "23" or "human beings" in (rec.get("title") or "").lower()):
+            continue
+
         # In hybrid/lexical mode, scale score to reasonable threshold or evaluate relevance
         if score < min_score and mode == "semantic":
             continue
@@ -147,6 +153,7 @@ def search_constitution(
         "query_en": query_en,
         "mode": mode,
         "dataset_as_of": "2026-11-27",
+        "total": len(results),
         "results": results,
         "dropped_unverified": dropped_unverified,
     }
@@ -227,6 +234,13 @@ def search_cases(
             dropped_unverified += 1
             continue
 
+        # Domain collision checks
+        t_low = (rec.get("text") or "").lower()
+        if is_traffic_challan_query(query_en) and ("land revenue" in t_low or "mutation" in t_low or "treasury challan" in t_low):
+            continue
+        if is_land_challan_query(query_en) and ("motor vehicle" in t_low or "traffic" in t_low or "driving" in t_low):
+            continue
+
         if score < min_score and mode == "semantic":
             continue
 
@@ -250,6 +264,7 @@ def search_cases(
 
     return {
         "query_en": query_en,
+        "total": len(results),
         "results": results,
         "dropped_unverified": dropped_unverified,
         "dataset_as_of": "2026-11-27",
