@@ -553,6 +553,7 @@ export async function exportBriefDraftKanoonGPT(payload: {
   notes?: string;
   ai_analysis?: string;
   authorities?: any[];
+  state?: string;
   jurisdiction?: string;
   issuing_authority?: string;
   document_type?: string;
@@ -563,6 +564,29 @@ export async function exportBriefDraftKanoonGPT(payload: {
     body: payload,
     timeoutMs: 15000,
   });
+}
+
+export async function exportBriefDraftPdf(payload: {
+  title?: string;
+  issue?: string;
+  notes?: string;
+  ai_analysis?: string;
+  authorities?: any[];
+  state?: string;
+  jurisdiction?: string;
+  issuing_authority?: string;
+  document_type?: string;
+}): Promise<Blob> {
+  const base = getActiveBaseUrl();
+  const res = await fetch(`${base}/brief/draft-pdf`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Client': 'web' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    throw new Error(`Draft PDF export failed (HTTP ${res.status})`);
+  }
+  return res.blob();
 }
 
 

@@ -132,6 +132,7 @@ class KanoonGPTDraftRequest(BaseModel):
     notes: Optional[str] = ""
     ai_analysis: Optional[str] = ""
     authorities: Optional[List[AuthorityItem]] = []
+    state: Optional[str] = "Delhi"
     jurisdiction: Optional[str] = "Supreme Court of India / High Court of Delhi"
     issuing_authority: Optional[str] = "Bar Council Enrolled Advocate"
     document_type: Optional[str] = "Written Submission & Legal Brief"
@@ -269,6 +270,19 @@ def post_brief_draft_kanoongpt(req: KanoonGPTDraftRequest):
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
     return record
+
+
+@router.post("/brief/draft-pdf")
+def post_brief_draft_pdf(req: KanoonGPTDraftRequest):
+    from app.receipts.pdf import generate_kanoongpt_draft_pdf
+    pdf_bytes = generate_kanoongpt_draft_pdf(req.dict())
+    clean_state = (req.state or "delhi").lower().replace(" ", "_").replace("&", "and")
+    filename = f"legal_draft_{clean_state}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.post("/transcribe")

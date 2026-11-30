@@ -323,3 +323,223 @@ def generate_brief_pdf(brief_data: Dict[str, Any]) -> bytes:
     pdf.multi_cell(pdf.epw, 3.5, clean_pdf_str(disclaimer))
 
     return bytes(pdf.output())
+
+
+STATE_LEGAL_CONFIGS = {
+    "Delhi": {
+        "court": "HIGH COURT OF DELHI AT NEW DELHI",
+        "jurisdiction": "Civil Original / Extraordinary Writ Jurisdiction",
+        "bar_council": "Bar Council of Delhi",
+        "rules": "Delhi High Court (Original Side) Rules",
+    },
+    "Maharashtra": {
+        "court": "HIGH COURT OF JUDICATURE AT BOMBAY",
+        "jurisdiction": "Ordinary Original / Appellate Civil Jurisdiction",
+        "bar_council": "Bar Council of Maharashtra & Goa",
+        "rules": "Bombay High Court (Appellate Side) Rules",
+    },
+    "Karnataka": {
+        "court": "HIGH COURT OF KARNATAKA AT BENGALURU",
+        "jurisdiction": "Writ & Appellate Civil Jurisdiction",
+        "bar_council": "Bar Council of Karnataka",
+        "rules": "High Court of Karnataka Rules",
+    },
+    "West Bengal": {
+        "court": "HIGH COURT AT CALCUTTA",
+        "jurisdiction": "Constitutional Writ / Appellate Civil Jurisdiction",
+        "bar_council": "Bar Council of West Bengal",
+        "rules": "Rules of the High Court at Calcutta",
+    },
+    "Tamil Nadu": {
+        "court": "HIGH COURT OF JUDICATURE AT MADRAS",
+        "jurisdiction": "Special Original / Appellate Jurisdiction",
+        "bar_council": "Bar Council of Tamil Nadu & Puducherry",
+        "rules": "Rules of the High Court of Madras",
+    },
+    "Uttar Pradesh": {
+        "court": "HIGH COURT OF JUDICATURE AT ALLAHABAD",
+        "jurisdiction": "Civil Miscellaneous / Writ Jurisdiction",
+        "bar_council": "Bar Council of Uttar Pradesh",
+        "rules": "Allahabad High Court Rules",
+    },
+    "Gujarat": {
+        "court": "HIGH COURT OF GUJARAT AT AHMEDABAD",
+        "jurisdiction": "Special Civil / Writ Jurisdiction",
+        "bar_council": "Bar Council of Gujarat",
+        "rules": "Gujarat High Court Rules",
+    },
+    "Kerala": {
+        "court": "HIGH COURT OF KERALA AT ERNAKULAM",
+        "jurisdiction": "Constitutional Writ & Civil Jurisdiction",
+        "bar_council": "Bar Council of Kerala",
+        "rules": "Rules of the High Court of Kerala",
+    },
+    "Telangana": {
+        "court": "HIGH COURT FOR THE STATE OF TELANGANA AT HYDERABAD",
+        "jurisdiction": "Civil Original & Writ Jurisdiction",
+        "bar_council": "Bar Council of the State of Telangana",
+        "rules": "High Court for the State of Telangana Rules",
+    },
+    "Rajasthan": {
+        "court": "HIGH COURT OF JUDICATURE FOR RAJASTHAN AT JODHPUR",
+        "jurisdiction": "Civil Writ Jurisdiction",
+        "bar_council": "Bar Council of Rajasthan",
+        "rules": "Rules of the High Court of Judicature for Rajasthan",
+    },
+    "Punjab & Haryana": {
+        "court": "HIGH COURT OF PUNJAB AND HARYANA AT CHANDIGARH",
+        "jurisdiction": "Civil Writ / Appellate Jurisdiction",
+        "bar_council": "Bar Council of Punjab & Haryana",
+        "rules": "High Court of Punjab and Haryana Rules & Orders",
+    },
+    "Madhya Pradesh": {
+        "court": "HIGH COURT OF MADHYA PRADESH AT JABALPUR",
+        "jurisdiction": "Writ & Appellate Jurisdiction",
+        "bar_council": "State Bar Council of Madhya Pradesh",
+        "rules": "Madhya Pradesh High Court Rules",
+    },
+    "Bihar": {
+        "court": "HIGH COURT OF JUDICATURE AT PATNA",
+        "jurisdiction": "Civil Writ Jurisdiction",
+        "bar_council": "Bihar State Bar Council",
+        "rules": "Patna High Court Rules",
+    },
+    "National / Supreme Court": {
+        "court": "SUPREME COURT OF INDIA AT NEW DELHI",
+        "jurisdiction": "Extraordinary Original / Appellate Jurisdiction",
+        "bar_council": "Supreme Court Bar Association / Bar Council of India",
+        "rules": "Supreme Court Rules, 2013",
+    },
+}
+
+
+def generate_kanoongpt_draft_pdf(data: Dict[str, Any]) -> bytes:
+    import hashlib
+    state_name = data.get("state") or "Delhi"
+    cfg = STATE_LEGAL_CONFIGS.get(state_name, STATE_LEGAL_CONFIGS["Delhi"])
+    court_heading = cfg["court"]
+    jurisdiction_line = cfg["jurisdiction"]
+    bar_council = cfg["bar_council"]
+    rules_line = cfg["rules"]
+
+    pdf = LegalReceiptPDF(lang="en")
+    pdf.add_page()
+
+    title = data.get("title") or "Written Submission & Legal Brief"
+    issue = data.get("issue") or ""
+    authorities = data.get("authorities") or []
+    notes = data.get("notes") or ""
+    ai_analysis = data.get("ai_analysis") or ""
+    today_iso = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+    raw_hash_content = f"{title}:{issue}:{state_name}:{today_iso}"
+    doc_id = hashlib.sha256(raw_hash_content.encode("utf-8")).hexdigest()
+
+    # 1. State Court Header
+    pdf.set_font("NotoSans", "", 12)
+    pdf.set_text_color(11, 93, 84)
+    pdf.cell(pdf.epw, 7, clean_pdf_str(f"BEFORE THE HON'BLE {court_heading}"), new_x=XPos.LMARGIN, new_y=YPos.NEXT, align="C")
+    pdf.set_font("NotoSans", "", 8.5)
+    pdf.set_text_color(80, 80, 80)
+    pdf.cell(pdf.epw, 4.5, clean_pdf_str(f"[{jurisdiction_line} • {rules_line}]"), new_x=XPos.LMARGIN, new_y=YPos.NEXT, align="C")
+    pdf.ln(2)
+
+    # 2. KanoonGPT Document Ref Bar
+    pdf.set_fill_color(240, 245, 245)
+    y_start = pdf.get_y()
+    pdf.rect(10, y_start, 190, 16, "F")
+    pdf.set_xy(12, y_start + 2)
+    pdf.set_font("NotoSans", "", 8)
+    pdf.set_text_color(40, 40, 40)
+    pdf.cell(90, 4, clean_pdf_str(f"Doc ID: {doc_id[:16]}..."), new_x=XPos.RIGHT, new_y=YPos.TOP)
+    pdf.cell(90, 4, clean_pdf_str(f"State: {state_name}"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.set_x(12)
+    pdf.cell(90, 4, clean_pdf_str(f"Date: {today_iso}"), new_x=XPos.RIGHT, new_y=YPos.TOP)
+    pdf.cell(90, 4, clean_pdf_str(f"Issuing Authority: {bar_council}"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.ln(6)
+
+    # 3. Cause Title
+    pdf.set_font("NotoSans", "", 10.5)
+    pdf.set_text_color(11, 93, 84)
+    pdf.cell(pdf.epw, 6, clean_pdf_str("IN THE MATTER OF:"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.set_font("NotoSans", "", 10)
+    pdf.set_text_color(20, 35, 31)
+    pdf.multi_cell(pdf.epw, 5, clean_pdf_str(title.upper()))
+    pdf.ln(3)
+
+    # 4. Statement of Material Facts & Issues
+    pdf.set_font("NotoSans", "", 10.5)
+    pdf.set_text_color(11, 93, 84)
+    pdf.cell(pdf.epw, 6, clean_pdf_str("1. STATEMENT OF MATERIAL FACTS & ISSUE:"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.set_font("NotoSans", "", 9)
+    pdf.set_text_color(30, 30, 30)
+    pdf.multi_cell(pdf.epw, 4.5, clean_pdf_str(f"[1.1] {issue or 'Matter submitted for judicial adjudication and constitutional relief.'}"))
+    if notes:
+        pdf.ln(1)
+        pdf.multi_cell(pdf.epw, 4.5, clean_pdf_str(f"[1.2] Additional Chronological Notes: {notes}"))
+    pdf.ln(3)
+
+    # 5. Verified Authorities Cited
+    pdf.set_font("NotoSans", "", 10.5)
+    pdf.set_text_color(11, 93, 84)
+    pdf.cell(pdf.epw, 6, clean_pdf_str("2. VERIFIED STATUTORY AUTHORITIES & PRECEDENTS:"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.set_font("NotoSans", "", 8.5)
+    if authorities:
+        for i, auth in enumerate(authorities, 1):
+            pdf.ln(1)
+            a_title = auth.get("title") or "Authority"
+            citation = auth.get("citation") or ""
+            prov = auth.get("provenance") or ""
+            excerpt = auth.get("excerpt") or ""
+            pdf.set_font("NotoSans", "", 9)
+            pdf.set_text_color(11, 93, 84)
+            pdf.cell(pdf.epw, 4.5, clean_pdf_str(f"[{i}] {a_title} ({citation})"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+            if prov:
+                pdf.set_font("NotoSans", "", 7.5)
+                pdf.set_text_color(100, 100, 100)
+                pdf.cell(pdf.epw, 3.5, clean_pdf_str(f"    Source: {prov}"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+            if excerpt:
+                pdf.set_font("NotoSans", "", 8)
+                pdf.set_text_color(50, 50, 50)
+                pdf.multi_cell(pdf.epw, 4, clean_pdf_str(f'    Ratio: "{excerpt}"'))
+    else:
+        pdf.set_font("NotoSans", "", 8.5)
+        pdf.set_text_color(80, 80, 80)
+        pdf.cell(pdf.epw, 4.5, clean_pdf_str("Governed by Part III Fundamental Rights (Articles 14, 19, 21, 226)."), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.ln(3)
+
+    # 6. Legal Grounds & Analysis
+    if ai_analysis:
+        pdf.set_font("NotoSans", "", 10.5)
+        pdf.set_text_color(11, 93, 84)
+        pdf.cell(pdf.epw, 6, clean_pdf_str("3. LEGAL GROUNDS & CONSTITUTIONAL ANALYSIS:"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        pdf.set_font("NotoSans", "", 8.5)
+        pdf.set_text_color(30, 30, 30)
+        pdf.multi_cell(pdf.epw, 4.5, clean_pdf_str(ai_analysis))
+        pdf.ln(3)
+
+    # 7. Prayer / Relief
+    pdf.set_font("NotoSans", "", 10.5)
+    pdf.set_text_color(11, 93, 84)
+    pdf.cell(pdf.epw, 6, clean_pdf_str("4. PRAYER / RELIEF SOUGHT:"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.set_font("NotoSans", "", 8.5)
+    pdf.set_text_color(30, 30, 30)
+    prayers = (
+        "Wherefore, in light of the facts and verified authorities stated hereinabove, it is respectfully prayed that:\n"
+        "(a) The legal rights, remedies, and due process guarantees available under Indian law be extended to the applicant;\n"
+        "(b) The respondent authority / opposing party be directed to adhere to established statutory standards and natural justice;\n"
+        "(c) Any other order, direction, or relief which this Hon'ble Authority may deem fit and proper in the interests of justice and equity be granted."
+    )
+    pdf.multi_cell(pdf.epw, 4.5, clean_pdf_str(prayers))
+    pdf.ln(4)
+
+    # 8. Endorsement
+    if pdf.get_y() > 240:
+        pdf.add_page()
+    pdf.set_font("NotoSans", "", 8)
+    pdf.set_text_color(60, 60, 60)
+    pdf.cell(pdf.epw, 4, clean_pdf_str(f"Drafted as per {rules_line} & KanoonGPT Indian Legal Documents Standard."), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.cell(pdf.epw, 4, clean_pdf_str(f"Issuing Authority: {bar_council}"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.cell(pdf.epw, 4, clean_pdf_str(f"Date: {today_iso} | Jurisdiction: {state_name}, India | Ref: {doc_id}"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+
+    return bytes(pdf.output())
