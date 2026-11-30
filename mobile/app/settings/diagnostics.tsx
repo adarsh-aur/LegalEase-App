@@ -20,7 +20,6 @@ import {
   getComplianceAllowlist,
   getComplianceReport,
   getIngestStatus,
-  getSelectedTts,
 } from '@/api/endpoints';
 
 export default function DiagnosticsScreen() {
@@ -31,23 +30,20 @@ export default function DiagnosticsScreen() {
   const [allowlist, setAllowlist] = useState<any>(null);
   const [compliance, setCompliance] = useState<any>(null);
   const [ingest, setIngest] = useState<any>(null);
-  const [tts, setTts] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
 
   const fetchDiagnostics = async () => {
     setLoading(true);
     setError(null);
     try {
-      const [al, cr, ing, ttsData] = await Promise.all([
+      const [al, cr, ing] = await Promise.all([
         getComplianceAllowlist().catch(() => null),
         getComplianceReport().catch(() => null),
         getIngestStatus().catch(() => null),
-        getSelectedTts().catch(() => null),
       ]);
       setAllowlist(al);
       setCompliance(cr);
       setIngest(ing);
-      setTts(ttsData);
     } catch (err: any) {
       setError(err.message || 'Error fetching diagnostics');
     } finally {
@@ -154,7 +150,7 @@ export default function DiagnosticsScreen() {
 
               <View style={styles.diagRow}>
                 <Text style={styles.diagKey}>Constitution Provisions:</Text>
-                <Text style={styles.diagVal}>{ingest?.constitution_rows ?? 395}</Text>
+                <Text style={styles.diagVal}>{ingest?.constitution_rows ?? '—'}</Text>
               </View>
 
               <View style={styles.diagRow}>
@@ -166,19 +162,6 @@ export default function DiagnosticsScreen() {
                 <Text style={styles.diagKey}>Vector Embeddings:</Text>
                 <Text style={styles.diagVal}>{ingest?.vector_count ?? 0}</Text>
               </View>
-            </View>
-
-            {/* Selected TTS Engine info */}
-            <View style={[styles.card, neo.raisedSm, { marginTop: 14 }]}>
-              <Text style={[typography.h3(lang), styles.cardTitle]}>
-                Selected Text-To-Speech Voices
-              </Text>
-              <Text style={[typography.caption(lang), styles.ttsDesc]}>
-                Active voice engines selected by the backend:
-              </Text>
-              <Text style={styles.rawJson}>
-                {tts ? JSON.stringify(tts, null, 2) : 'No server voice configured (client TTS fallback)'}
-              </Text>
             </View>
           </ScrollView>
         )}
@@ -279,18 +262,5 @@ const styles = StyleSheet.create({
   tagText: {
     fontSize: 12,
     fontWeight: '700',
-  },
-  ttsDesc: {
-    marginTop: 4,
-    marginBottom: 8,
-    color: theme.inkMuted,
-  },
-  rawJson: {
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
-    fontSize: 12,
-    color: theme.ink,
-    backgroundColor: theme.bg,
-    padding: 10,
-    borderRadius: 12,
   },
 });

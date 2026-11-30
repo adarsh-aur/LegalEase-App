@@ -1,4 +1,15 @@
-import { request, getActiveBaseUrl, fixHost } from './client';
+import { request, getActiveBaseUrl, resolveUrl } from './client';
+import {
+  normalizeSetupStatus,
+  normalizeHealth,
+  normalizeIngestStatus,
+  normalizeMetadataList,
+  normalizeDelete,
+  normalizeSearch,
+  normalizeVerifyArticle,
+  normalizeVerifyCase,
+  normalizeVerifyCitations,
+} from './normalize';
 import {
   HealthStatus,
   SetupStatus,
@@ -16,12 +27,14 @@ import {
 
 // #1 GET /health
 export async function getHealth(): Promise<HealthStatus> {
-  return request<HealthStatus>('/health', { method: 'GET', timeoutMs: 5000 });
+  const res = await request<HealthStatus>('/health', { method: 'GET', timeoutMs: 5000 });
+  return normalizeHealth(res);
 }
 
 // #49 GET /setup/status
 export async function getSetupStatus(): Promise<SetupStatus> {
-  return request<SetupStatus>('/setup/status', { method: 'GET', timeoutMs: 8000 });
+  const res = await request<SetupStatus>('/setup/status', { method: 'GET', timeoutMs: 8000 });
+  return normalizeSetupStatus(res);
 }
 
 // #50 POST /setup/bootstrap
@@ -120,22 +133,26 @@ export async function analyzeIssue(payload: {
 
 // #39 POST /voice/analyze
 export async function voiceAnalyze(formData: FormData): Promise<VoiceAnalyze> {
-  return request<VoiceAnalyze>('/voice/analyze', {
+  const res = await request<VoiceAnalyze>('/voice/analyze', {
     method: 'POST',
     body: formData,
     isFormData: true,
     timeoutMs: 90000,
   });
+  if ((res as any)?.spoken?.audio_url) (res as any).spoken.audio_url = resolveUrl((res as any).spoken.audio_url);
+  return res;
 }
 
 // #38 POST /voice/command
 export async function sendVoiceCommand(formData: FormData): Promise<SpokenCommandResult> {
-  return request<SpokenCommandResult>('/voice/command', {
+  const res = await request<SpokenCommandResult>('/voice/command', {
     method: 'POST',
     body: formData,
     isFormData: true,
     timeoutMs: 25000,
   });
+  if (res?.spoken_ack_audio_url) res.spoken_ack_audio_url = resolveUrl(res.spoken_ack_audio_url);
+  return res;
 }
 
 // #25 POST /search/constitution
@@ -147,7 +164,7 @@ export async function searchConstitution(payload: {
   min_score?: number;
   verified_only?: boolean;
 }): Promise<{ results: ConstitutionHit[]; total: number; dataset_as_of?: string }> {
-  return request<{ results: ConstitutionHit[]; total: number; dataset_as_of?: string }>(
+  const res = await request<any>(
     '/search/constitution',
     {
       method: 'POST',
@@ -162,6 +179,7 @@ export async function searchConstitution(payload: {
       timeoutMs: 20000,
     }
   );
+  return normalizeSearch<ConstitutionHit>(res);
 }
 
 // #26 POST /search/cases
@@ -179,12 +197,7 @@ export async function searchCases(payload: {
   dropped_unverified?: number;
   dataset_as_of?: string;
 }> {
-  return request<{
-    results: CaseHit[];
-    total: number;
-    dropped_unverified?: number;
-    dataset_as_of?: string;
-  }>('/search/cases', {
+  const res = await request<any>('/search/cases', {
     method: 'POST',
     body: {
       lang: 'auto',
@@ -196,6 +209,7 @@ export async function searchCases(payload: {
     },
     timeoutMs: 20000,
   });
+  return normalizeSearch<CaseHit>(res);
 }
 
 // #27 GET /constitution/articles/{article_no}
@@ -226,18 +240,12 @@ export async function verifyArticle(payload: {
   similarity?: number;
   closest_text?: string;
 }> {
-  return request<{
-    exists: boolean;
-    article_no: string;
-    title?: string;
-    is_verbatim?: boolean;
-    similarity?: number;
-    closest_text?: string;
-  }>('/verify/article', {
+  const res = await request<any>('/verify/article', {
     method: 'POST',
     body: payload,
     timeoutMs: 15000,
   });
+  return normalizeVerifyArticle(res);
 }
 
 // #30 POST /verify/case
@@ -256,21 +264,12 @@ export async function verifyCase(payload: {
     closest_text: string;
   }[];
 }> {
-  return request<{
-    exists: boolean;
-    matches: {
-      record_id: string;
-      case_title: string;
-      year: number;
-      similarity: number;
-      verbatim: boolean;
-      closest_text: string;
-    }[];
-  }>('/verify/case', {
+  const res = await request<any>('/verify/case', {
     method: 'POST',
     body: payload,
     timeoutMs: 15000,
   });
+  return normalizeVerifyCase(res);
 }
 
 // #31 POST /verify/citations
@@ -280,16 +279,12 @@ export async function verifyCitations(text: string): Promise<{
   articles: { article_no: string; verified: boolean; title?: string }[];
   unverified_mentions: string[];
 }> {
-  return request<{
-    all_verified: boolean;
-    checked_count: number;
-    articles: { article_no: string; verified: boolean; title?: string }[];
-    unverified_mentions: string[];
-  }>('/verify/citations', {
+  const res = await request<any>('/verify/citations', {
     method: 'POST',
     body: { text },
     timeoutMs: 20000,
   });
+  return normalizeVerifyCitations(res);
 }
 
 // #32 GET /voices?lang={code}
@@ -303,7 +298,7 @@ export async function getVoices(lang: Lang): Promise<{ voices: Voice[] }> {
 // #33 Voice sample URL
 export function getVoiceSampleUrl(voiceId: string): string {
   const base = getActiveBaseUrl();
-  return fixHost(`${base}/voices/${encodeURIComponent(voiceId)}/sample`);
+  return `${base}/voices/${encodeURIComponent(voiceId)}/sample`;
 }
 
 // #34 GET /users/{user_id}/preferences
@@ -345,14 +340,14 @@ export async function requestTts(payload: {
   );
   return {
     ...res,
-    audio_url: fixHost(res.audio_url),
+    audio_url: resolveUrl(res.audio_url),
   };
 }
 
 // #37 Audio URL helper
 export function getAudioUrl(audioId: string): string {
   const base = getActiveBaseUrl();
-  return fixHost(`${base}/audio/${encodeURIComponent(audioId)}`);
+  return `${base}/audio/${encodeURIComponent(audioId)}`;
 }
 
 // #21 POST /receipt
@@ -367,14 +362,14 @@ export async function createReceipt(analysisId: string): Promise<{
   });
   return {
     ...res,
-    download_url: fixHost(res.download_url),
+    download_url: resolveUrl(res.download_url),
   };
 }
 
 // #22 Receipt Download URL helper
 export function getReceiptDownloadUrl(receiptId: string): string {
   const base = getActiveBaseUrl();
-  return fixHost(`${base}/receipt/${encodeURIComponent(receiptId)}/download`);
+  return `${base}/receipt/${encodeURIComponent(receiptId)}/download`;
 }
 
 // #45 GET /analyses/{analysis_id}
@@ -398,18 +393,14 @@ export async function getUserMetadata(
     timestamp: string;
   }[];
 }> {
-  return request<{
-    items: {
-      metadata_id: string;
-      english_summary: string;
-      topic_category: string;
-      detected_language_name_en: string;
-      timestamp: string;
-    }[];
-  }>(`/metadata?user_id=${encodeURIComponent(userId)}&limit=${limit}`, {
-    method: 'GET',
-    timeoutMs: 10000,
-  });
+  const res = await request<any>(
+    `/metadata?user_id=${encodeURIComponent(userId)}&limit=${limit}`,
+    {
+      method: 'GET',
+      timeoutMs: 10000,
+    }
+  );
+  return normalizeMetadataList(res);
 }
 
 // #43 GET /metadata/{metadata_id}
@@ -427,15 +418,11 @@ export async function deleteUserData(userId: string): Promise<{
   analyses_deleted: number;
   audio_files_deleted: number;
 }> {
-  return request<{
-    deleted: boolean;
-    metadata_records_deleted: number;
-    analyses_deleted: number;
-    audio_files_deleted: number;
-  }>(`/users/${encodeURIComponent(userId)}/data`, {
+  const res = await request<any>(`/users/${encodeURIComponent(userId)}/data`, {
     method: 'DELETE',
     timeoutMs: 15000,
   });
+  return normalizeDelete(res);
 }
 
 // Diagnostics (#2, #3, #12, #41)
@@ -458,13 +445,150 @@ export async function getIngestStatus(): Promise<{
   case_chunks: number;
   vector_count: number;
 }> {
-  return request<{
-    constitution_rows: number;
-    case_chunks: number;
-    vector_count: number;
-  }>('/ingest/status', { method: 'GET', timeoutMs: 5000 });
+  const res = await request<any>('/ingest/status', { method: 'GET', timeoutMs: 5000 });
+  return normalizeIngestStatus(res);
 }
 
 export async function getSelectedTts(): Promise<any> {
   return request<any>('/tts/selected', { method: 'GET', timeoutMs: 5000 });
 }
+
+// Conversation Multi-turn Discussion (#ChatTurn)
+export interface ChatTurnPayload {
+  session_id: string;
+  user_id: string;
+  message: string;
+  lang?: string;
+}
+
+export interface ChatTurnResponse {
+  session_id: string;
+  user_id: string;
+  turn_index: number;
+  lang: string;
+  empathy_line: string;
+  key_point: string;
+  ways_forward: Array<{ tag: string; text: string; authority?: string }>;
+  clarifying_question?: string;
+  quick_replies: string[];
+  spoken_summary: string;
+  spoken_sentence_count: number;
+  remembered_facts: string[];
+  is_emergency: boolean;
+  emergency_contact?: string;
+  disclaimer: string;
+}
+
+export async function sendChatTurn(payload: ChatTurnPayload): Promise<ChatTurnResponse> {
+  return request<ChatTurnResponse>('/chat/turn', {
+    method: 'POST',
+    body: payload,
+    timeoutMs: 25000,
+  });
+}
+
+// Lawyer Directory & Authentication (#Lawyers)
+export interface LawyerAuthResponse {
+  success: boolean;
+  token?: string;
+  lawyer: {
+    lawyer_id: string;
+    full_name: string;
+    email: string;
+    bar_enrollment_no: string;
+    state_bar_council: string;
+    year_of_enrollment?: string;
+    primary_practice_area?: string;
+    primary_court?: string;
+    contact_phone?: string;
+    bio?: string;
+  };
+}
+
+export async function registerLawyer(payload: any): Promise<LawyerAuthResponse> {
+  return request<LawyerAuthResponse>('/lawyers/register', {
+    method: 'POST',
+    body: payload,
+    timeoutMs: 15000,
+  });
+}
+
+export async function loginLawyer(payload: { email: string; password: string }): Promise<LawyerAuthResponse> {
+  return request<LawyerAuthResponse>('/lawyers/login', {
+    method: 'POST',
+    body: payload,
+    timeoutMs: 15000,
+  });
+}
+
+export async function logoutLawyer(): Promise<{ success: boolean; message: string }> {
+  return request<{ success: boolean; message: string }>('/lawyers/logout', {
+    method: 'POST',
+    timeoutMs: 5000,
+  });
+}
+
+export async function searchLawyers(query: string): Promise<{ results: any[] }> {
+  return request<{ results: any[] }>(`/lawyers/search?q=${encodeURIComponent(query)}`, {
+    method: 'GET',
+    timeoutMs: 10000,
+  });
+}
+
+// Legal Brief Draft Exporter (Indian Legal Documents Standard)
+export interface LegalDraftDocument {
+  doc_id: string;
+  document_title: string;
+  document_type: string;
+  document_jurisdiction: string;
+  issuing_authority: string;
+  issue_date: string;
+  short_description: string;
+  text: string;
+}
+export type KanoonGPTDocument = LegalDraftDocument;
+
+export async function exportBriefDraft(payload: {
+  title?: string;
+  issue?: string;
+  notes?: string;
+  ai_analysis?: string;
+  authorities?: any[];
+  state?: string;
+  jurisdiction?: string;
+  issuing_authority?: string;
+  document_type?: string;
+  as_file?: boolean;
+}): Promise<LegalDraftDocument> {
+  return request<LegalDraftDocument>('/brief/draft', {
+    method: 'POST',
+    body: payload,
+    timeoutMs: 15000,
+  });
+}
+export const exportBriefDraftKanoonGPT = exportBriefDraft;
+
+export async function exportBriefDraftPdf(payload: {
+  title?: string;
+  issue?: string;
+  notes?: string;
+  ai_analysis?: string;
+  authorities?: any[];
+  state?: string;
+  jurisdiction?: string;
+  issuing_authority?: string;
+  document_type?: string;
+}): Promise<Blob> {
+  const base = getActiveBaseUrl();
+  const res = await fetch(`${base}/brief/draft-pdf`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Client': 'web' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    throw new Error(`Draft PDF export failed (HTTP ${res.status})`);
+  }
+  return res.blob();
+}
+
+

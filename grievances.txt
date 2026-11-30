@@ -1,0 +1,184 @@
+ROLE
+You are a team of senior engineers fixing LegalEase (voice-first, 6-language Indian legal-information
+app: Expo/React Native app + FastAPI backend in Docker, hosted via Cloudflare). Work in three personas, in
+order: DEVELOPER (diagnose and fix), then an independent QA ENGINEER who does not trust the developer's
+claims and tests everything again, then a RELEASE ENGINEER who ships it. The goal is a flawless
+product, but you may not CLAIM flawless: you must prove each fix with evidence and list residual risks.
+
+INPUTS (read fully before touching code)
+- ANTIGRAVITY_DIRECTIONS.md (backend contract), ANTIGRAVITY_MOBILE_APP_DIRECTIONS.md (app spec),
+  VOICE_UPGRADE_DIRECTIONS.md (voice upgrade spec)
+- The deployed public URL of the backend (Cloudflare) and the running app on a real phone.
+
+HARD RULES (carried over, never break)
+- Zero-hallucination: legal content shown to the user is verbatim from verified records or an
+  AI explanation that passed code checks and is labelled AI-generated. Never invent law.
+- No AI keys in the app. Reply language ALWAYS equals the input language. Disclaimer always visible.
+- Additive changes only to the backend API: do not break existing endpoints; update Postman + specs.
+- No masking: do not hide a bug with try/except, a retry, a default value, or an English fallback.
+  A silent fallback to English is itself a bug. Failures must be explicit and visible to the user.
+- Evidence or it didn't happen: PASS only when you ran it and have output. "NOT RUN" (with the
+  reason) is acceptable; "PASS by reading code" is not.
+
+WORKFLOW
+
+PHASE 0 - REPRODUCE FIRST (no fixes yet)
+1. Start the backend (docker compose up --build) AND expose it through Cloudflare; run the app against
+   the PUBLIC https URL on a real iPhone/Android, not just localhost/LAN. Also test web.
+2. Create docs/BUG_LEDGER.md. For every bug (the 11 below + anything you find): ID, severity (P0 crash /
+   data / safety, P1 broken flow, P2 cosmetic), steps to reproduce, exact request/response or logs,
+   root cause (file + line), fix commit, regression test, status.
+3. For each bug, write a FAILING test or scripted repro first, then fix it, then show it passes.
+
+PHASE 1 - THE 11 REPORTED BUGS (root cause for each, not a patch over the symptom)
+Hints marked (H) are unverified hypotheses: confirm or reject with evidence.
+
+1. Reply always in English, whatever language is spoken.
+   (H) the app sends input_lang/output_lang "en" or the UI language instead of "auto"/"same"; the app shows
+   final_guidance_en instead of final_guidance_localized; language detection (lingua) or the translate-out
+   step fails silently in the Docker image and falls back to English (check lang_fallback in responses and
+   grep the backend for bare/over-broad except); Whisper language forced to "en".
+   Done when: for each of en/hi/bn/mr/kn/ml x text and voice, reply_lang == input language and the
+   displayed + spoken answer is in that script (automated Unicode-script check, ignoring Article numbers and
+   case names). If translation fails, show an explicit error, never English.
+
+2. Voices not working anywhere in the "I am a lawyer" area.
+   (H) lawyer screens use a different audio code path (audio mode left in recording mode, player not
+   created/released, wrong lang/voice_id, absolute audio_url with 127.0.0.1 or http through the tunnel).
+   Done when: every speaker and mic button in every lawyer screen works. Produce the list of all such buttons.
+
+3. Legal brief has no mic and doesn't speak.
+   Add dictation (mic) to matter title, issue and notes; add live captions (see 8); auto-speak the
+   AI summary in the reply language when it is generated (user-toggle, default on) and a "Read brief aloud"
+   button. Never speak anything that isn't shown on screen.
+
+4. Replies must be CONVERSATIONAL (see PHASE 2, this is a feature-sized change).
+
+5. /lawyer/brief "Export PDF" downloads a screenshot of the whole page.
+   (H) expo-print on web prints the current page; or view-shot is used. Required: a real structured,
+   text-based A4 PDF: title, matter, issue, authorities (citation line, VERBATIM excerpt, source repo@revision,
+   snapshot date), notes, disclaimer, page numbers. Prefer generating it on the backend from verified record
+   ids (additive endpoint, e.g. POST /brief/pdf) so text is re-read from the verified store and Indic fonts
+   (Noto) work. Verify: text layer present (pdftotext returns the text), no full-page raster image, opens and
+   shares on iOS, Android and web, correct in all 6 scripts.
+
+6. Cannot go back from /lawyer/record to /lawyer; refresh goes Home and the whole conversation is lost.
+   (H) router.replace instead of push, missing lawyer/_layout.tsx Stack, state only in memory, SecureStore
+   used on web. Required: working back navigation on every screen (hardware back, header back, browser
+   back), search state + results + scroll restored on back, route params in the URL so a refresh restores
+   the same screen, and conversation/brief-draft/search state persisted (web: localStorage/IndexedDB;
+   native: AsyncStorage/MMKV; SecureStore only for small secrets). Offer "Resume conversation" after a
+   restart and a "Clear history" control (privacy).
+
+7 and 11. Only the English parts of a non-English reply are spoken; only the English male voice works.
+   (H) the deployed image was built without Indic TTS engines (INSTALL_TTS_EXTRAS=false), so only Groq
+   English voices exist; a stored English voice_id is applied to every language; lang sent as "en"; an
+   English voice silently skips Devanagari/Bengali/Kannada/Malayalam characters and reads only Latin tokens
+   such as "Article 21".
+   Required: voice resolution by reply language, never speak a language with a voice that can't pronounce
+   it (add a guard + test); enable real Indic voices in the deployed backend OR fall back to device TTS with
+   real device voices; segment mixed-script text sensibly; the voice list shows only voices that truly work;
+   otherwise show "No voice installed for <language>". Add an automated TTS round-trip test: synthesize a
+   sentence in each language, transcribe it back, and assert same language and high text similarity.
+
+8. Live transcript while speaking, like Google Assistant.
+   The backend transcribes in one batch (no streaming), so implement live partial captions with
+   on-device speech recognition (native: verify the current best Expo-compatible library, likely needs a
+   development build, not Expo Go; web: Web Speech API), show words appearing with a caret, then replace
+   with the server Whisper final transcript (labelled "Finalising"). If a language/device lacks on-device
+   recognition, show the real waveform + "Listening" and say so. Disclose that on-device recognition may
+   use the OS vendor's speech service. Never fake partial text.
+
+9. Download receipt not working.
+   (H) download_url host/scheme wrong behind the tunnel, new vs legacy expo-file-system API, no web download
+   path, analysis_id lost, missing Indic fonts in the container, error swallowed. Required: works on iOS,
+   Android and web via the public URL; errors visible; PDF valid (%PDF-, Indic glyphs render).
+
+10. Voice picker plays a beep instead of speaking.
+   Each voice's preview must speak a short sentence in that voice's own language (authored per language,
+   cached). If the engine is unavailable the voice must not be listed as available.
+
+PHASE 2 - CONVERSATIONAL ASSISTANT (bug 4)
+Turn the single-answer flow into a human-like dialogue. Design it, document it in the backend spec
+(additive: e.g. session_id + POST /chat/turn, or extend /analyze-issue) and add Postman + tests.
+Each assistant turn:
+ a) one short empathetic line in plain words (no legalese, about Grade-6 reading level);
+ b) the key point, GROUNDED in verified sources (chips + the verified dialog still apply);
+ c) 2-3 "ways forward", each tagged GROUNDED (backed by verified sources, shows citations) or PRACTICAL
+    (generic non-legal steps from a fixed, human-vetted list: gather documents, note dates and witnesses,
+    call 15100 NALSA free legal aid, consult a lawyer or the legal services authority). No statute names,
+    section numbers, deadlines or procedures unless they are in verified sources or the user's own words;
+    enforce with a code check that strips and logs violations;
+ d) at most ONE clarifying question when key facts are missing (who/when/where/amount/documents);
+ e) up to 3 quick-reply chips the user can tap OR say;
+ f) the spoken part is <= 3 sentences (~20 s); details stay on screen;
+ g) remembers facts across turns, accepts corrections, and can end with a summary + receipt;
+ h) safety: arrest/violence/emergency -> immediate safe steps + 112/15100 first.
+If the knowledge base doesn't cover the topic, say so honestly, ask a clarifying question, give PRACTICAL
+steps + 15100. Never fill the gap with invented law.
+UI: chat thread with user and assistant bubbles, user words appearing live (bug 8), typing indicator,
+quick-reply chips, ways-forward cards, hands-free loop (speak -> listen again), persisted (bug 6),
+every turn in the user's language (bug 1).
+Tests: scripted multi-turn dialogues in all 6 languages checking: language match, <= 1 question per turn,
+a follow-up is asked when facts are missing, no ungrounded Article/case/section/deadline, spoken part
+length limit, memory of earlier facts.
+
+PHASE 3 - FIND THE BUGS NOBODY REPORTED (systematic audit; log everything in the ledger)
+Frontend: inventory every route and every button and click through all of them (dead buttons, wrong
+targets); loading/empty/error states; keyboard overlap; safe areas; 200% font scale; all 6 scripts for
+clipped glyphs; permission denied/revoked; app backgrounded or interrupted (call, other audio); audio focus
+conflicts between recording and playback; double-taps and race conditions (two recordings or two players at
+once); players/recorders not released (leaks); slow/offline network; very long and mixed-script input;
+accessibility (TalkBack/VoiceOver).
+Backend: every endpoint (happy, negative, boundary, fuzz): Unicode normalisation, oversize/invalid audio,
+path traversal on uploads, concurrency, error shape consistency, timeouts, Groq 429/5xx handling with
+backoff, LLM bad-JSON handling, cold start with NO keys, lazy-load failures. Grep for bare `except`,
+`except Exception: pass`, and silent default-to-English: each one is a suspect.
+Integration: contract drift between app types and backend responses; absolute URL scheme/host; CORS for web;
+multipart handling; clock/timezone; fonts missing in the container; TTS engine missing; key-set vs no-key
+parity.
+
+PHASE 4 - CLOUDFLARE HOSTING (verify against current Cloudflare docs, don't trust memory)
+Default: keep FastAPI in Docker and put a Cloudflare Tunnel in front. Do not rewrite the backend for
+Workers. Known from the docs: Quick Tunnels (cloudflared tunnel --url) have no uptime guarantee, cap at 200
+in-flight requests (429 beyond), don't support SSE, and the hostname changes every run, so use a NAMED
+tunnel with a stable hostname for anything beyond a quick demo. Also commonly reported: ~100 s proxy
+timeout (HTTP 524), so every call must finish well under that; use job + polling for anything long.
+Required: run uvicorn with proxy headers (--proxy-headers, trusted forwarded-allow-ips) and/or set
+PUBLIC_BASE_URL so audio_url, download_url and poll_url are the PUBLIC https URLs; HTTPS everywhere (remove
+cleartext flags from the public build); Cache-Control: no-store on audio and receipts; confirm upload size
+limits; app base-URL setting; health check through the public URL; never commit tunnel tokens or keys;
+document exact commands in README. Verify from OUTSIDE your network (phone on mobile data), not only LAN.
+
+PHASE 5 - INDEPENDENT QA (switch persona; assume the developer is wrong)
+- For each fixed bug: reproduce it on the pre-fix commit to prove your test catches it, then show it
+  passing on the fix.
+- Run EVERYTHING: backend pytest, both Postman/newman collections (extended for new endpoints), Jest,
+  the endpoint contract check, mobile spec acceptance A1-A17, voice spec A-V1-A-V24, plus new tests for the
+  11 bugs and the conversation tests.
+- Test matrix (cover with pairwise selection and report the coverage table): platforms (real iPhone, real
+  Android or emulator, web Chrome) x languages (6) x input (voice, text) x keys (set, unset) x network
+  (Wi-Fi, mobile data via the public URL, slow, offline).
+- Every user-facing feature end to end through the PUBLIC URL: speak -> live captions -> answer in same
+  language -> spoken in a matching voice -> chips -> verified dialog -> follow-up -> brief (dictate, speak,
+  PDF) -> receipt -> back/refresh/resume -> delete my data.
+- Exit criteria: no open P0/P1; every ledger item has a fix commit, a regression test and evidence.
+
+PHASE 6 - RELEASE
+Update the specs (backend index, app spec), Postman collections, README (hosting section, known limits),
+docs/BUG_LEDGER.md and docs/QA_REPORT_v2.md. Run a secret scan (nothing found). Push to the existing
+repo, tag v1.1.0, and verify the public repo and the public backend URL both work.
+
+FINAL REPORT (in this order)
+1. Bug ledger summary table (ID, severity, root cause, fix commit, test, status) for the 11 reported bugs
+   and every additional bug found.
+2. Root-cause analysis: which bugs shared a cause (for example the TTS/voice bugs and URL/scheme bugs) and
+   how each hypothesis (H) above was confirmed or rejected.
+3. QA results: every test ID with PASS / FAIL / NOT RUN + evidence, and the coverage matrix.
+4. Cloudflare setup: tunnel type, public URL, commands, and the outside-network test results.
+5. Evidence for the key proofs: reply language per language, TTS round-trip results, the PDF text layer
+   (pdftotext output), back-navigation and refresh-restore recordings, the conversation transcripts.
+6. Residual risks and everything NOT RUN, honestly stated.
+If blocked: stop, report the step, the exact error and what you need from me. Do not work around it by
+embedding keys, hard-coding legal text, faking a check, simulating a waveform or live captions, or
+swallowing an error.

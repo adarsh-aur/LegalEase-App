@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   SafeAreaView,
   FlatList,
+  Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
@@ -36,6 +37,8 @@ import {
   stopAudioRecording,
   cleanupAudioFile,
   requestMicPermissions,
+  appendAudioToFormData,
+  RecordedAudio,
 } from '@/audio/recorder';
 import { ShieldCheck, UserCheck } from 'lucide-react-native';
 
@@ -57,6 +60,29 @@ export default function LawyerSearchScreen() {
   const [micRecording, setMicRecording] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [emptyCollection, setEmptyCollection] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      try {
+        const savedTab = window.sessionStorage.getItem('lawyer_tab');
+        const savedQuery = window.sessionStorage.getItem('lawyer_query');
+        const savedFilter = window.sessionStorage.getItem('lawyer_filter');
+        if (savedTab === 'constitution' || savedTab === 'cases') setTab(savedTab as Tab);
+        if (savedQuery) setQuery(savedQuery);
+        if (savedFilter) setArticlesFilter(savedFilter);
+      } catch {}
+    }
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      try {
+        window.sessionStorage.setItem('lawyer_tab', tab);
+        window.sessionStorage.setItem('lawyer_query', query);
+        window.sessionStorage.setItem('lawyer_filter', articlesFilter);
+      } catch {}
+    }
+  }, [tab, query, articlesFilter]);
 
   const handleSearch = useCallback(async () => {
     const q = query.trim();
@@ -108,20 +134,23 @@ export default function LawyerSearchScreen() {
       return;
     }
     setMicRecording(true);
+    let audio: RecordedAudio | null = null;
     try {
       await startAudioRecording();
-      await new Promise((r) => setTimeout(r, 5000));
-      const uri = await stopAudioRecording();
-      if (!uri) return;
+      await new Promise((r) => setTimeout(r, 4000));
+      audio = await stopAudioRecording();
+      if (!audio) return;
 
       const fd = new FormData();
-      fd.append('audio', { uri, name: 'search.m4a', type: 'audio/m4a' } as any);
+      appendAudioToFormData(fd, 'audio', audio);
       const res = await transcribeAudio(fd);
-      setQuery(res.text);
-      cleanupAudioFile(uri);
+      if (res && res.text) {
+        setQuery(res.text);
+      }
     } catch (err: any) {
       setErrorMsg(err.message || 'Voice search failed.');
     } finally {
+      if (audio) cleanupAudioFile(audio);
       setMicRecording(false);
     }
   }, []);
@@ -145,7 +174,7 @@ export default function LawyerSearchScreen() {
       <View style={styles.container}>
         <View style={styles.header}>
           <TouchableOpacity
-            onPress={() => router.back()}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
             style={[styles.backBtn, neo.raisedSm]}
             accessibilityRole="button"
             accessibilityLabel="Go back"
@@ -153,58 +182,25 @@ export default function LawyerSearchScreen() {
             <ArrowLeft size={20} color={theme.ink} />
           </TouchableOpacity>
           <Text style={[typography.h2(lang), styles.title]}>Legal Research</Text>
-          <TouchableOpacity
-            onPress={() => router.push('/lawyer/brief')}
-            style={[styles.briefBtn, neo.raisedSm]}
-            accessibilityRole="button"
-            accessibilityLabel="Open brief"
-          >
-            <FileText size={18} color={theme.primary} />
-          </TouchableOpacity>
-        </View>
-
-        {/* Lawyer Registration / Identity Banner */}
-        {!lawyerProfile ? (
-          <NeoCard style={styles.registrationPrompt}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
-              <ShieldCheck size={20} color={theme.goldAccent} style={{ marginRight: 8 }} />
-              <Text style={[typography.bodyStrong('en'), { color: theme.ink, flex: 1 }]}>
-                Advocate Registration Required
-              </Text>
-            </View>
-            <Text style={[typography.caption('en'), { color: theme.inkMuted, marginBottom: 10 }]}>
-              Please enroll with your Bar Council credentials to enable official citation verification and authenticated legal research.
-            </Text>
-            <NeoButton
-              label="Enroll as Advocate"
-              icon={UserCheck}
-              tone="primary"
-              onPress={() => router.push('/lawyer/register')}
-              style={{ minHeight: 44 }}
-            />
-          </NeoCard>
-        ) : (
-          <View style={styles.profileBadge}>
-            <View style={{ flex: 1 }}>
-              <Text style={[typography.bodyStrong('en'), { color: theme.ink, fontSize: 13 }]}>
-                ⚖️ {lawyerProfile.fullName}
-              </Text>
-              <Text style={[typography.caption('en'), { color: theme.subtleSlate, fontSize: 11 }]}>
-                Bar: {lawyerProfile.barEnrollmentNo} · {lawyerProfile.stateBarCouncil}
-              </Text>
-            </View>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
             <TouchableOpacity
               onPress={() => router.push('/lawyer/register')}
-              style={styles.editProfileBtn}
+              style={[styles.briefBtn, neo.raisedSm]}
               accessibilityRole="button"
-              accessibilityLabel="Edit advocate profile"
+              accessibilityLabel="Advocate Profile & Auth"
             >
-              <Text style={[typography.caption('en'), { color: theme.primary, fontWeight: '700' }]}>
-                Edit
-              </Text>
+              <ShieldCheck size={18} color={lawyerProfile ? theme.primary : theme.inkMuted} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => router.push('/lawyer/brief')}
+              style={[styles.briefBtn, neo.raisedSm]}
+              accessibilityRole="button"
+              accessibilityLabel="Open brief"
+            >
+              <FileText size={18} color={theme.primary} />
             </TouchableOpacity>
           </View>
-        )}
+        </View>
 
         {/* Tab switcher */}
         <NeoSegmented
@@ -220,6 +216,25 @@ export default function LawyerSearchScreen() {
           }}
           style={styles.segmented}
         />
+
+        {/* Constitution dataset coverage notice */}
+        {tab === 'constitution' && (
+          <View
+            style={{
+              backgroundColor: theme.primaryTint,
+              paddingHorizontal: 12,
+              paddingVertical: 8,
+              borderRadius: 10,
+              marginBottom: 10,
+              borderWidth: 1,
+              borderColor: theme.outline,
+            }}
+          >
+            <Text style={[typography.caption('en'), { color: theme.inkMuted, fontSize: 11 }]}>
+              ℹ️ Source: Fundamental Rights & Core Citable Provisions (Articles 12–35, 300A). Extended provisions coverage in progress.
+            </Text>
+          </View>
+        )}
 
         {/* Search bar */}
         <View style={styles.searchRow}>
@@ -316,6 +331,30 @@ export default function LawyerSearchScreen() {
               </NeoCard>
             </TouchableOpacity>
           ))}
+
+          {/* Constitution Not-Yet-Ingested / Snapshot Notice (Problem c) */}
+          {tab === 'constitution' &&
+            !loading &&
+            query.trim().length >= 2 &&
+            constitutionResults.length === 0 &&
+            !errorMsg &&
+            !emptyCollection && (
+              <NeoCard
+                style={[styles.resultCard, { borderColor: theme.outline, borderWidth: 1, padding: 16 }]}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+                  <BookOpen size={18} color={theme.primary} style={{ marginRight: 8 }} />
+                  <Text style={[typography.bodyStrong('en'), { color: theme.ink, flex: 1 }]}>
+                    Provision Outside Active Dataset Snapshot
+                  </Text>
+                </View>
+                <Text style={[typography.caption('en'), { color: theme.inkMuted, lineHeight: 20 }]}>
+                  The queried constitutional provision is not in the currently ingested dataset snapshot.
+                  Currently available and fully citable provisions include Fundamental Rights (Articles 12–35, 226, 300A).
+                  Extended articles coverage will be added once complete dataset is received.
+                </Text>
+              </NeoCard>
+            )}
 
           {/* Case results */}
           {tab === 'cases' && caseResults.map((hit) => (

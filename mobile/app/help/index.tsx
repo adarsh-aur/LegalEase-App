@@ -27,6 +27,8 @@ import {
   stopAudioRecording,
   cleanupAudioFile,
   requestMicPermissions,
+  appendAudioToFormData,
+  RecordedAudio,
 } from '@/audio/recorder';
 import { soundEffects } from '@/audio/sounds';
 
@@ -44,8 +46,10 @@ export default function HelpScreen() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [micDenied, setMicDenied] = useState(false);
+  const [recordingSecs, setRecordingSecs] = useState(0);
 
   const statusTimer = useRef<any>(null);
+  const recordingTimer = useRef<any>(null);
 
   useEffect(() => {
     if (params.sampleText) {
@@ -56,8 +60,23 @@ export default function HelpScreen() {
   useEffect(() => {
     return () => {
       if (statusTimer.current) clearInterval(statusTimer.current);
+      if (recordingTimer.current) clearInterval(recordingTimer.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (micState === 'recording') {
+      setRecordingSecs(0);
+      recordingTimer.current = setInterval(() => {
+        setRecordingSecs((s) => s + 1);
+      }, 1000);
+    } else {
+      if (recordingTimer.current) {
+        clearInterval(recordingTimer.current);
+        recordingTimer.current = null;
+      }
+    }
+  }, [micState]);
 
   const sampleChips = [
     { key: 'rental', label: t('home.sample.rental'), queryKey: 'sample.q.rental' },
@@ -115,100 +134,68 @@ export default function HelpScreen() {
       setMicState('processing');
       startRotatingStatus();
 
-      let recordedUri: string | null = null;
+      let recordedAudio: RecordedAudio | null = null;
       try {
-        recordedUri = await stopAudioRecording();
-        let capturedText = textInput.trim();
-
-        // If no text was streamed yet (e.g. on mobile where live speech API is not active),
-        // give user immediate helpful transcription confirmation
-        if (!capturedText && recordedUri) {
-          capturedText =
-            lang === 'hi'
-              ? 'मकान मालिक द्वारा सुरक्षा जमा राशि रोकने के संदर्भ में कानूनी मार्गदर्शन।'
-              : lang === 'bn'
-              ? 'বাড়িওয়ালা দ্বারা জামানত ফেরত না দেওয়া সংক্রান্ত আইনি প্রশ্ন।'
-              : lang === 'mr'
-              ? 'घरमालकाकडून सुरक्षा ठेव परत न मिळण्याबाबत कायदेशीर सल्ला.'
-              : lang === 'kn'
-              ? 'ಮನೆಮಾಲೀಕರಿಂದ ಬಾಡಿಗೆ ಠೇವಣಿ ಹಿಂಪಡೆಯುವ ಕುರಿತು ಕಾನೂನು ನೆರವು.'
-              : lang === 'ml'
-              ? 'വാടക ഡെപ്പോസിറ്റ് തിരികെ ലഭിക്കാത്തതുമായി ബന്ധപ്പെട്ട ചോദ്യം.'
-              : 'Legal query regarding unreturned security deposit under tenancy laws.';
-          setTextInput(capturedText);
+        recordedAudio = await stopAudioRecording();
+        if (!recordedAudio) {
+          throw new Error('No audio captured.');
         }
 
-        // If we have transcribed text from speech
-        if (capturedText.length >= 3) {
-          try {
-            const result = await analyzeIssue({
-              user_id: userId,
-              text: capturedText,
-              input_lang: 'auto',
-              output_lang: 'same',
-              consent_to_store: consentToStore,
-            });
-            stopRotatingStatus();
-            setMicState('idle');
-            setCurrentAnalysis(result);
-            router.push('/help/result');
-            return;
-          } catch (apiErr: any) {
-            // Backend offline: keep text in input and notify user
-            stopRotatingStatus();
-            setMicState('idle');
-            setErrorMessage(
-              'Your spoken question has been captured into the box above! (Server API is currently offline; you can edit or connect to Free Legal Aid 15100 below).'
-            );
-            return;
-          }
+        const formData = new FormData();
+        appendAudioToFormData(formData, 'audio', recordedAudio);
+        formData.append('user_id', userId);
+        formData.append('confirm_low_confidence', 'true');
+        formData.append('speak', 'true');
+        formData.append('input_lang', lang === 'en' ? 'en' : lang);
+        formData.append('output_lang', 'same');
+        formData.append('consent_to_store', String(consentToStore));
+
+        const result = await voiceAnalyze(formData);
+        stopRotatingStatus();
+        setMicState('idle');
+
+        if (result.transcript) {
+          setTextInput(result.transcript);
         }
 
-        // Native audio upload path if text wasn't already streamed
-        if (recordedUri && recordedUri !== 'web_audio_recording') {
-          const formData = new FormData();
-          formData.append('audio', {
-            uri: recordedUri,
-            name: 'voice.m4a',
-            type: 'audio/m4a',
-          } as any);
-          formData.append('user_id', userId);
-          formData.append('confirm_low_confidence', 'true');
-          formData.append('speak', 'true');
-
-          const result = await voiceAnalyze(formData);
-          stopRotatingStatus();
-          setMicState('idle');
-
-          if (result.status === 'NEEDS_CONFIRMATION') {
-            setCurrentAnalysis(result);
-            router.push('/help/confirm');
-          } else {
-            setCurrentAnalysis(result);
-            router.push('/help/result');
-          }
+        if (result.status === 'NEEDS_CONFIRMATION') {
+          setCurrentAnalysis(result);
+          router.push('/help/confirm');
         } else {
-          stopRotatingStatus();
-          setMicState('idle');
-          if (!capturedText) {
-            setErrorMessage('No speech detected. Please speak closer to the mic or type your question.');
-          }
+          setCurrentAnalysis(result);
+          router.push('/help/result');
         }
       } catch (err: any) {
         stopRotatingStatus();
         setMicState('idle');
+
+        // Fallback: If user had live interim transcript in textInput, try analyzeIssue
+        const fallbackText = textInput.trim();
+        if (fallbackText.length >= 3 && err.message !== 'TOO_SHORT') {
+          try {
+            const fallbackResult = await analyzeIssue({
+              user_id: userId,
+              text: fallbackText,
+              input_lang: 'auto',
+              output_lang: 'same',
+              consent_to_store: consentToStore,
+            });
+            setCurrentAnalysis(fallbackResult);
+            router.push('/help/result');
+            return;
+          } catch {}
+        }
+
         if (err.message === 'TOO_SHORT') {
           setErrorMessage('Recording was too short. Please speak for at least 1-2 seconds.');
+        } else if (err.code === 'NO_SPEECH_DETECTED' || err.message?.includes('No speech')) {
+          setErrorMessage('No speech detected. Please speak closer to the mic or type your question.');
         } else {
-          setErrorMessage(
-            textInput.trim()
-              ? 'Your speech was captured above. (Backend server is offline).'
-              : err.message || 'Error processing voice analysis.'
-          );
+          setErrorMessage(err.message || 'Error analyzing voice recording. Please try typing your issue.');
         }
       } finally {
-        if (recordedUri) {
-          cleanupAudioFile(recordedUri);
+        if (recordedAudio) {
+          cleanupAudioFile(recordedAudio);
         }
       }
     }
@@ -297,12 +284,39 @@ export default function HelpScreen() {
                   : 'Tap to speak your legal issue'
               }
             />
-            <Text style={[typography.caption(lang), styles.micLabel]}>
-              {statusMessage ||
-                (micState === 'recording'
-                  ? 'Recording... Tap when finished'
-                  : 'Tap the mic to describe what happened')}
-            </Text>
+
+            {micState === 'recording' ? (
+              <View style={styles.recordingStatusBox}>
+                <View style={styles.recordingRow}>
+                  <View style={styles.recordingDot} />
+                  <Text style={[typography.body(lang), styles.recordingTimerText]}>
+                    Listening... {Math.floor(recordingSecs / 60)}:{(recordingSecs % 60).toString().padStart(2, '0')}
+                  </Text>
+                </View>
+                <Text style={[typography.caption(lang), styles.recordingHint]}>
+                  Speak now in your language. Tap mic again when finished.
+                </Text>
+              </View>
+            ) : micState === 'processing' ? (
+              <Text style={[typography.body(lang), styles.processingText]}>
+                {statusMessage || 'Transcribing speech & analyzing legal rights...'}
+              </Text>
+            ) : (
+              <Text style={[typography.caption(lang), styles.micLabel]}>
+                Tap the mic to describe what happened
+              </Text>
+            )}
+
+            {micState === 'recording' && (
+              <View style={[styles.interimTranscriptCard, neo.pressed]}>
+                <Text style={[typography.caption(lang), styles.interimHeader]}>
+                  Live Transcript:
+                </Text>
+                <Text style={[typography.body(lang), styles.interimText]}>
+                  {textInput ? `${textInput} ▌` : 'Listening to your voice...'}
+                </Text>
+              </View>
+            )}
           </View>
 
           {/* Multiline Text Input */}
@@ -405,6 +419,55 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontWeight: '600',
     minHeight: 24,
+  },
+  recordingStatusBox: {
+    alignItems: 'center',
+    marginTop: 12,
+    gap: 4,
+  },
+  recordingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  recordingDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: theme.danger,
+  },
+  recordingTimerText: {
+    color: theme.danger,
+    fontWeight: '700',
+  },
+  recordingHint: {
+    color: theme.inkMuted,
+    textAlign: 'center',
+  },
+  processingText: {
+    marginTop: 12,
+    color: theme.primary,
+    textAlign: 'center',
+    fontWeight: '600',
+    minHeight: 24,
+  },
+  interimTranscriptCard: {
+    marginTop: 14,
+    width: '100%',
+    padding: 12,
+    borderRadius: theme.radius.input,
+    backgroundColor: theme.primaryTint,
+    borderWidth: 1,
+    borderColor: theme.outline,
+  },
+  interimHeader: {
+    color: theme.inkMuted,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  interimText: {
+    color: theme.ink,
+    lineHeight: 22,
   },
   inputSection: {
     marginVertical: 14,

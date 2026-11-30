@@ -22,6 +22,9 @@ interface NeoInputProps {
   editable?: boolean;
   accessibilityLabel?: string;
   onSubmitEditing?: () => void;
+  secureTextEntry?: boolean;
+  keyboardType?: any;
+  autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
 }
 
 export const NeoInput: React.FC<NeoInputProps> = ({
@@ -34,6 +37,9 @@ export const NeoInput: React.FC<NeoInputProps> = ({
   editable = true,
   accessibilityLabel,
   onSubmitEditing,
+  secureTextEntry = false,
+  keyboardType = 'default',
+  autoCapitalize = 'sentences',
 }) => {
   const { lang } = useTranslation();
 
@@ -54,6 +60,9 @@ export const NeoInput: React.FC<NeoInputProps> = ({
         multiline={multiline}
         editable={editable}
         onSubmitEditing={onSubmitEditing}
+        secureTextEntry={secureTextEntry}
+        keyboardType={keyboardType}
+        autoCapitalize={autoCapitalize}
         style={[
           styles.input,
           typography.body(lang),

@@ -38,6 +38,7 @@ interface SettingsState {
   autoPlay: boolean;
   voiceOutputEnabled: boolean;
   speakingRate: number;
+  voiceTone: 'balanced' | 'authoritative' | 'friendly' | 'deep' | 'gentle';
   deviceVoiceByLang: Partial<Record<SupportedLang, string>>;
   onboardingDone: boolean;
   themeMode: 'light' | 'dark';
@@ -51,6 +52,7 @@ interface SettingsState {
   setAutoPlay: (auto: boolean) => Promise<void>;
   setVoiceOutputEnabled: (enabled: boolean) => Promise<void>;
   setSpeakingRate: (rate: number) => Promise<void>;
+  setVoiceTone: (tone: 'balanced' | 'authoritative' | 'friendly' | 'deep' | 'gentle') => Promise<void>;
   setDeviceVoice: (lang: SupportedLang, voiceId: string) => Promise<void>;
   setOnboardingDone: (done: boolean) => Promise<void>;
   setLawyerProfile: (profile: LawyerProfile) => Promise<void>;
@@ -67,6 +69,7 @@ const SECURE_STORE_KEYS = {
   AUTO_PLAY: 'legalease_auto_play',
   VOICE_OUTPUT: 'legalease_voice_output',
   SPEAKING_RATE: 'legalease_speaking_rate',
+  VOICE_TONE: 'legalease_voice_tone',
   DEVICE_VOICES: 'legalease_device_voices',
   ONBOARDING: 'legalease_onboarding',
   THEME_MODE: 'legalease_theme_mode',
@@ -125,6 +128,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   autoPlay: true,
   voiceOutputEnabled: true,
   speakingRate: 1.0,
+  voiceTone: 'balanced',
   deviceVoiceByLang: {},
   onboardingDone: false,
   themeMode: 'light',
@@ -145,6 +149,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     const savedVoiceOutput = (await getStoredItem(SECURE_STORE_KEYS.VOICE_OUTPUT)) !== 'false';
     const savedRateStr = await getStoredItem(SECURE_STORE_KEYS.SPEAKING_RATE);
     const savedRate = savedRateStr ? parseFloat(savedRateStr) : 1.0;
+    const savedTone = ((await getStoredItem(SECURE_STORE_KEYS.VOICE_TONE)) as any) || 'balanced';
     const savedVoicesStr = await getStoredItem(SECURE_STORE_KEYS.DEVICE_VOICES);
     const savedVoices = savedVoicesStr ? JSON.parse(savedVoicesStr) : {};
     const savedOnboarding = (await getStoredItem(SECURE_STORE_KEYS.ONBOARDING)) === 'true';
@@ -161,6 +166,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       autoPlay: savedAutoPlay,
       voiceOutputEnabled: savedVoiceOutput,
       speakingRate: savedRate,
+      voiceTone: savedTone,
       deviceVoiceByLang: savedVoices,
       onboardingDone: savedOnboarding,
       themeMode: savedTheme,
@@ -210,6 +216,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   setSpeakingRate: async (rate: number) => {
     await setStoredItem(SECURE_STORE_KEYS.SPEAKING_RATE, rate.toString());
     set({ speakingRate: rate });
+  },
+
+  setVoiceTone: async (tone: 'balanced' | 'authoritative' | 'friendly' | 'deep' | 'gentle') => {
+    await setStoredItem(SECURE_STORE_KEYS.VOICE_TONE, tone);
+    set({ voiceTone: tone });
   },
 
   setDeviceVoice: async (lang: SupportedLang, voiceId: string) => {

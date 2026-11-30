@@ -1,56 +1,43 @@
-# Environment and Secrets
+# Secrets and environment
 .env
-.env*.local
-*.env
+.env.*
+!.env.example
+LegalEase.txt
 
-# Dependencies
-node_modules/
-mobile/node_modules/
-.pnp
-.pnp.js
+# Media and large files
+*.mp4
+Recording*
 
-# Expo & Metro
-.expo/
-mobile/.expo/
-dist/
-web-build/
+# Data, SQLite and models
+data/
+manual_data/
+models/
+*.sqlite
+*.sqlite3
+*.db
 
-# Testing & Coverage
-coverage/
-*.lcov
-
-# Native Builds
-mobile/android/
-mobile/ios/
-
-# Logs and runtime
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-*.log
-
-# Python & Backend
+# Temporary and build artifacts
+scripts/cloudflare_test_results.json
+scripts/inspect_42*.py
 __pycache__/
 *.py[cod]
 *$py.class
-*.sqlite
-*.sqlite3
-data/
-manual_data/
-.venv/
+.pytest_cache/
+tests/newman_report.json
+receipt.pdf
+*.wav
+*.mp3
+
+# Virtual environments
 venv/
-ENV/
+.venv/
+env/
 
-# OS and Editor
-.DS_Store
-Thumbs.db
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# Local Frontend Specifications (not tracked on GitHub)
-FRONTEND_SPECIFICATION.md
-FRONTEND_ARCHITECTURE.md
-*SPECIFICATION.md
-
+# Frontend dependencies and builds
+node_modules/
+mobile/node_modules/
+mobile/dist/
+mobile/.expo/
+.expo/
+dist/
+.wrangler/

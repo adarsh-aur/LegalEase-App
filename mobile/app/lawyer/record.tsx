@@ -22,6 +22,8 @@ import { useTranslation } from '@/i18n';
 import { useSettingsStore } from '@/state/settings';
 import { useSessionStore, BriefItem } from '@/state/session';
 import { getConstitutionArticle, getCaseRecord, requestTts } from '@/api/endpoints';
+import { fixHost } from '@/api/client';
+import { speakWithDeviceTts } from '@/audio/clientTts';
 import { LegalAudioPlayer } from '@/audio/player';
 import { ConstitutionHit, CaseHit } from '@/api/types';
 
@@ -108,6 +110,7 @@ export default function LawyerRecordScreen() {
 
   const handleReadAloud = useCallback(async () => {
     if (!record) return;
+    setTtsPlaying(true);
     try {
       const res = await requestTts({
         text: record.text.slice(0, 2000),
@@ -115,9 +118,15 @@ export default function LawyerRecordScreen() {
         user_id: userId,
         speaking_rate: speakingRate,
       });
-      await player.current.loadAndPlay(res.audio_url);
+      await player.current.loadAndPlay(fixHost(res.audio_url));
     } catch (err: any) {
-      setError(err.message || 'TTS failed.');
+      try {
+        await speakWithDeviceTts(record.text.slice(0, 1000), 'en', speakingRate);
+      } catch (e: any) {
+        setError(err.message || 'TTS failed.');
+      }
+    } finally {
+      setTtsPlaying(false);
     }
   }, [record, userId, speakingRate]);
 
@@ -135,7 +144,7 @@ export default function LawyerRecordScreen() {
       <View style={styles.container}>
         <View style={styles.header}>
           <TouchableOpacity
-            onPress={() => router.back()}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/lawyer'))}
             style={[styles.backBtn, neo.raisedSm]}
             accessibilityRole="button"
             accessibilityLabel="Go back"
