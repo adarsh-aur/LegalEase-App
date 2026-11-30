@@ -452,3 +452,86 @@ export async function getIngestStatus(): Promise<{
 export async function getSelectedTts(): Promise<any> {
   return request<any>('/tts/selected', { method: 'GET', timeoutMs: 5000 });
 }
+
+// Conversation Multi-turn Discussion (#ChatTurn)
+export interface ChatTurnPayload {
+  session_id: string;
+  user_id: string;
+  message: string;
+  lang?: string;
+}
+
+export interface ChatTurnResponse {
+  session_id: string;
+  user_id: string;
+  turn_index: number;
+  lang: string;
+  empathy_line: string;
+  key_point: string;
+  ways_forward: Array<{ tag: string; text: string; authority?: string }>;
+  clarifying_question?: string;
+  quick_replies: string[];
+  spoken_summary: string;
+  spoken_sentence_count: number;
+  remembered_facts: string[];
+  is_emergency: boolean;
+  emergency_contact?: string;
+  disclaimer: string;
+}
+
+export async function sendChatTurn(payload: ChatTurnPayload): Promise<ChatTurnResponse> {
+  return request<ChatTurnResponse>('/chat/turn', {
+    method: 'POST',
+    body: payload,
+    timeoutMs: 25000,
+  });
+}
+
+// Lawyer Directory & Authentication (#Lawyers)
+export interface LawyerAuthResponse {
+  success: boolean;
+  token?: string;
+  lawyer: {
+    lawyer_id: string;
+    full_name: string;
+    email: string;
+    bar_enrollment_no: string;
+    state_bar_council: string;
+    year_of_enrollment?: string;
+    primary_practice_area?: string;
+    primary_court?: string;
+    contact_phone?: string;
+    bio?: string;
+  };
+}
+
+export async function registerLawyer(payload: any): Promise<LawyerAuthResponse> {
+  return request<LawyerAuthResponse>('/lawyers/register', {
+    method: 'POST',
+    body: payload,
+    timeoutMs: 15000,
+  });
+}
+
+export async function loginLawyer(payload: { email: string; password: string }): Promise<LawyerAuthResponse> {
+  return request<LawyerAuthResponse>('/lawyers/login', {
+    method: 'POST',
+    body: payload,
+    timeoutMs: 15000,
+  });
+}
+
+export async function logoutLawyer(): Promise<{ success: boolean; message: string }> {
+  return request<{ success: boolean; message: string }>('/lawyers/logout', {
+    method: 'POST',
+    timeoutMs: 5000,
+  });
+}
+
+export async function searchLawyers(query: string): Promise<{ results: any[] }> {
+  return request<{ results: any[] }>(`/lawyers/search?q=${encodeURIComponent(query)}`, {
+    method: 'GET',
+    timeoutMs: 10000,
+  });
+}
+

@@ -10,6 +10,8 @@ import {
   Alert,
   AccessibilityInfo,
   Platform,
+  TextInput,
+  ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
@@ -26,6 +28,9 @@ import {
   Phone,
   Settings,
   AlertTriangle,
+  Send,
+  MessageSquare,
+  Sparkles,
 } from 'lucide-react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
@@ -48,6 +53,8 @@ import {
   createReceipt,
   sendVoiceCommand,
   requestTts,
+  sendChatTurn,
+  ChatTurnResponse,
 } from '@/api/endpoints';
 import {
   startAudioRecording,
@@ -58,10 +65,20 @@ import {
   RecordedAudio,
 } from '@/audio/recorder';
 import { Analysis, VoiceAnalyze, SpokenCommandResult } from '@/api/types';
-import { fixHost } from '@/api/client';
+import { resolveUrl } from '@/api/client';
 
 type PlayState = 'idle' | 'playing' | 'paused';
 type VoiceCommandState = 'idle' | 'recording' | 'processing';
+
+export interface DiscussionTurn {
+  id: string;
+  sender: 'user' | 'assistant';
+  text: string;
+  keyPoint?: string;
+  waysForward?: Array<{ tag: string; text: string; authority?: string }>;
+  quickReplies?: string[];
+  timestamp: string;
+}
 
 function isVoiceAnalysis(a: Analysis | VoiceAnalyze): a is VoiceAnalyze & Analysis {
   return 'spoken' in a;
@@ -74,6 +91,7 @@ export default function ResultScreen() {
   const voiceOutputEnabled = useSettingsStore((s) => s.voiceOutputEnabled);
   const autoPlay = useSettingsStore((s) => s.autoPlay);
   const speakingRate = useSettingsStore((s) => s.speakingRate);
+  const voiceTone = useSettingsStore((s) => s.voiceTone);
 
   const currentAnalysis = useSessionStore((s) => s.currentAnalysis) as (Analysis | VoiceAnalyze) | null;
   const addHistoryItem = useSessionStore((s) => s.addHistoryItem);
@@ -86,8 +104,14 @@ export default function ResultScreen() {
   const [receiptLoading, setReceiptLoading] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
+  // Discussion & deep dive thread
+  const [discussion, setDiscussion] = useState<DiscussionTurn[]>([]);
+  const [followUpInput, setFollowUpInput] = useState('');
+  const [discussionLoading, setDiscussionLoading] = useState(false);
+
   const playerRef = useRef<LegalAudioPlayer | null>(null);
   const recordingUriRef = useRef<string | null>(null);
+  const scrollRef = useRef<any>(null);
 
   // Safe cast: analysis is always an Analysis after confirm/text path
   const analysis = currentAnalysis as Analysis | null;
@@ -119,7 +143,7 @@ export default function ResultScreen() {
       // 1. If backend returned spoken audio_url, play it
       if (spoken?.audio_url) {
         try {
-          await startAudioPlayback(fixHost(spoken.audio_url));
+          await startAudioPlayback(resolveUrl(spoken.audio_url));
           return;
         } catch (audioErr) {
           console.warn('Backend audio playback error, falling back to speech synthesis:', audioErr);
@@ -130,7 +154,7 @@ export default function ResultScreen() {
       if (guidanceText) {
         try {
           setPlayState('playing');
-          await speakWithDeviceTts(guidanceText, replyLang, speakingRate);
+          await speakWithDeviceTts(guidanceText, replyLang, speakingRate, voiceTone);
           setPlayState('idle');
         } catch (speechErr) {
           console.warn('Speech synthesis readout error:', speechErr);
@@ -173,7 +197,7 @@ export default function ResultScreen() {
     if (playState === 'idle') {
       if (spoken?.audio_url) {
         try {
-          await startAudioPlayback(fixHost(spoken.audio_url));
+          await startAudioPlayback(resolveUrl(spoken.audio_url));
           return;
         } catch {
           // Fall through to device speech synthesis
@@ -182,7 +206,7 @@ export default function ResultScreen() {
 
       if (guidanceText) {
         setPlayState('playing');
-        await speakWithDeviceTts(guidanceText, analysis.reply_lang || 'en', speakingRate);
+        await speakWithDeviceTts(guidanceText, analysis.reply_lang || 'en', speakingRate, voiceTone);
         setPlayState('idle');
       }
     } else if (playState === 'playing') {
@@ -193,7 +217,7 @@ export default function ResultScreen() {
       playerRef.current?.play();
       setPlayState('playing');
     }
-  }, [analysis, playState, currentAnalysis, speakingRate, startAudioPlayback]);
+  }, [analysis, playState, currentAnalysis, speakingRate, voiceTone, startAudioPlayback]);
 
   const handleStop = useCallback(() => {
     playerRef.current?.stop().catch(() => {});
@@ -217,10 +241,10 @@ export default function ResultScreen() {
 
     if (guidanceText) {
       setPlayState('playing');
-      await speakWithDeviceTts(guidanceText, analysis.reply_lang || 'en', speakingRate);
+      await speakWithDeviceTts(guidanceText, analysis.reply_lang || 'en', speakingRate, voiceTone);
       setPlayState('idle');
     }
-  }, [analysis, currentAnalysis, speakingRate]);
+  }, [analysis, currentAnalysis, speakingRate, voiceTone]);
 
   const handleDownloadReceipt = useCallback(async () => {
     if (!analysis?.analysis_id) return;
@@ -228,7 +252,7 @@ export default function ResultScreen() {
     setErrorBanner(null);
     try {
       const { download_url } = await createReceipt(analysis.analysis_id);
-      const resolvedUrl = fixHost(download_url);
+      const resolvedUrl = resolveUrl(download_url);
 
       if (Platform.OS === 'web') {
         const response = await fetch(resolvedUrl);
@@ -279,6 +303,67 @@ export default function ResultScreen() {
     }
   }, [analysis]);
 
+  // Multi-turn deep dive follow-up handler
+  const handleFollowUp = useCallback(async (questionText: string) => {
+    if (!analysis?.analysis_id || !questionText.trim()) return;
+    const userMsg = questionText.trim();
+    setDiscussionLoading(true);
+    setErrorBanner(null);
+
+    const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const userTurn: DiscussionTurn = {
+      id: `turn_${Date.now()}_u`,
+      sender: 'user',
+      text: userMsg,
+      timestamp: timeStr,
+    };
+
+    setDiscussion((prev) => [...prev, userTurn]);
+    setFollowUpInput('');
+
+    try {
+      const res: ChatTurnResponse = await sendChatTurn({
+        session_id: analysis.analysis_id,
+        user_id: userId,
+        message: userMsg,
+        lang: analysis.reply_lang || 'en',
+      });
+
+      const assistantTurn: DiscussionTurn = {
+        id: `turn_${Date.now()}_a`,
+        sender: 'assistant',
+        text: res.spoken_summary || res.key_point,
+        keyPoint: res.key_point,
+        waysForward: res.ways_forward,
+        quickReplies: res.quick_replies,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      };
+
+      setDiscussion((prev) => [...prev, assistantTurn]);
+
+      // Speak assistant response aloud with configured voice tone
+      if (res.spoken_summary && voiceOutputEnabled) {
+        setPlayState('playing');
+        await speakWithDeviceTts(
+          res.spoken_summary,
+          res.lang || analysis.reply_lang || 'en',
+          speakingRate,
+          voiceTone
+        );
+        setPlayState('idle');
+      }
+
+      // Smooth scroll down to bottom of discussion
+      setTimeout(() => {
+        scrollRef.current?.scrollToEnd({ animated: true });
+      }, 200);
+    } catch (err: any) {
+      setErrorBanner(err.message || 'Failed to process follow-up discussion.');
+    } finally {
+      setDiscussionLoading(false);
+    }
+  }, [analysis, userId, voiceOutputEnabled, speakingRate, voiceTone]);
+
   const handleVoiceCommand = useCallback(async () => {
     if (voiceCmdState !== 'idle') return;
     const granted = await requestMicPermissions();
@@ -318,9 +403,9 @@ export default function ResultScreen() {
   const handleVoiceCommandResult = useCallback(async (result: SpokenCommandResult) => {
     // Acknowledge
     if (result.spoken_ack_audio_url) {
-      await startAudioPlayback(fixHost(result.spoken_ack_audio_url));
+      await startAudioPlayback(resolveUrl(result.spoken_ack_audio_url));
     } else if (result.spoken_ack_text) {
-      speakWithDeviceTts(result.spoken_ack_text, analysis?.reply_lang || 'en', speakingRate);
+      speakWithDeviceTts(result.spoken_ack_text, analysis?.reply_lang || 'en', speakingRate, voiceTone);
     }
 
     switch (result.intent) {
@@ -338,17 +423,19 @@ export default function ResultScreen() {
         router.replace('/help');
         break;
       case 'LEGAL_QUERY':
-        if (result.action_result?.new_question_text) {
-          router.push({
-            pathname: '/help',
-            params: { sampleText: result.action_result.new_question_text },
-          });
+      case 'UNKNOWN':
+      default:
+        // Problem (d): Deep dive more into user's problem right in the discussion thread!
+        const queryText =
+          result.action_result?.follow_up_question ||
+          result.action_result?.new_question_text ||
+          result.transcript;
+        if (queryText && queryText.trim()) {
+          await handleFollowUp(queryText);
         }
         break;
-      default:
-        break;
     }
-  }, [analysis, startAudioPlayback, handleReplay, handleStop, handleDownloadReceipt, router, speakingRate, setCurrentAnalysis]);
+  }, [analysis, startAudioPlayback, handleReplay, handleStop, handleDownloadReceipt, handleFollowUp, router, speakingRate, voiceTone, setCurrentAnalysis]);
 
   if (!analysis) {
     return (
@@ -606,6 +693,121 @@ export default function ResultScreen() {
               ))}
             </View>
           )}
+
+          {/* Deep Dive Discussion Thread (Problem d) */}
+          <View style={styles.discussionSection}>
+            <View style={styles.discussionHeader}>
+              <MessageSquare size={18} color={theme.primary} />
+              <Text style={[typography.sectionLabel(lang), styles.discussionTitle]}>
+                Deep Dive Discussion
+              </Text>
+              <View style={styles.langPill}>
+                <Text style={styles.langPillText}>Multi-Turn</Text>
+              </View>
+            </View>
+
+            <NeoCard style={styles.discussionCard}>
+              {discussion.length === 0 ? (
+                <View style={{ paddingVertical: 8 }}>
+                  <Text style={[typography.caption(lang), { color: theme.inkMuted, lineHeight: 20 }]}>
+                    Have specific questions or want to deep dive into your situation? Tap the voice button below or type your question here to get verified legal follow-ups.
+                  </Text>
+                </View>
+              ) : (
+                <View style={{ marginBottom: 8 }}>
+                  {discussion.map((item) => (
+                    <View
+                      key={item.id}
+                      style={item.sender === 'user' ? styles.userBubble : styles.assistantBubble}
+                    >
+                      <Text
+                        style={
+                          item.sender === 'user' ? styles.userBubbleText : styles.assistantBubbleText
+                        }
+                      >
+                        {item.text}
+                      </Text>
+
+                      {item.waysForward && item.waysForward.length > 0 && (
+                        <View style={{ marginTop: 6 }}>
+                          {item.waysForward.map((wf, idx) => (
+                            <View key={idx} style={styles.wayForwardItem}>
+                              <Text style={styles.wayForwardTag}>
+                                {wf.tag} {wf.authority ? `• ${wf.authority}` : ''}
+                              </Text>
+                              <Text style={styles.wayForwardText}>{wf.text}</Text>
+                            </View>
+                          ))}
+                        </View>
+                      )}
+
+                      {item.quickReplies && item.quickReplies.length > 0 && (
+                        <View style={styles.quickRepliesRow}>
+                          {item.quickReplies.map((qr, idx) => (
+                            <TouchableOpacity
+                              key={idx}
+                              style={styles.quickReplyChip}
+                              onPress={() => handleFollowUp(qr)}
+                              disabled={discussionLoading}
+                            >
+                              <Text style={styles.quickReplyText}>{qr}</Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                      )}
+
+                      <Text
+                        style={[
+                          styles.bubbleTimestamp,
+                          item.sender === 'user' && { color: 'rgba(255,255,255,0.7)' },
+                        ]}
+                      >
+                        {item.timestamp}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              {discussionLoading && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 }}>
+                  <ActivityIndicator size="small" color={theme.primary} />
+                  <Text style={[typography.caption('en'), { color: theme.inkMuted }]}>
+                    Analyzing legal context and generating response...
+                  </Text>
+                </View>
+              )}
+
+              {/* Inline follow-up input */}
+              <View style={styles.inputRow}>
+                <TextInput
+                  style={styles.textInput}
+                  value={followUpInput}
+                  onChangeText={setFollowUpInput}
+                  placeholder="Ask a follow-up question..."
+                  placeholderTextColor={theme.inkMuted}
+                  onSubmitEditing={() => {
+                    if (followUpInput.trim()) handleFollowUp(followUpInput);
+                  }}
+                  returnKeyType="send"
+                  editable={!discussionLoading}
+                />
+                <TouchableOpacity
+                  style={[
+                    styles.sendBtn,
+                    (!followUpInput.trim() || discussionLoading) && { opacity: 0.5 },
+                  ]}
+                  disabled={!followUpInput.trim() || discussionLoading}
+                  onPress={() => {
+                    if (followUpInput.trim()) handleFollowUp(followUpInput);
+                  }}
+                  accessibilityLabel="Send question"
+                >
+                  <Send size={18} color={theme.white} />
+                </TouchableOpacity>
+              </View>
+            </NeoCard>
+          </View>
 
           {/* Currency notice */}
           {analysis.currency_notice && (
@@ -869,6 +1071,127 @@ const styles = StyleSheet.create({
   },
   actionBtn: {
     minHeight: 52,
+  },
+  discussionSection: {
+    marginTop: 10,
+    marginBottom: 16,
+  },
+  discussionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+    gap: 8,
+  },
+  discussionTitle: {
+    color: theme.ink,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  discussionCard: {
+    padding: theme.spacing.md,
+    borderRadius: theme.radius.card,
+    backgroundColor: theme.bg,
+  },
+  userBubble: {
+    alignSelf: 'flex-end',
+    backgroundColor: theme.primary,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 16,
+    borderBottomRightRadius: 2,
+    maxWidth: '85%',
+    marginBottom: 10,
+  },
+  userBubbleText: {
+    color: theme.white,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  assistantBubble: {
+    alignSelf: 'flex-start',
+    backgroundColor: theme.cardSurface,
+    borderWidth: 1,
+    borderColor: theme.outline,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 16,
+    borderTopLeftRadius: 2,
+    maxWidth: '92%',
+    marginBottom: 12,
+  },
+  assistantBubbleText: {
+    color: theme.ink,
+    fontSize: 14,
+    lineHeight: 22,
+  },
+  bubbleTimestamp: {
+    fontSize: 10,
+    color: theme.inkMuted,
+    marginTop: 4,
+    alignSelf: 'flex-end',
+  },
+  wayForwardItem: {
+    marginTop: 6,
+    padding: 8,
+    backgroundColor: theme.primaryTint,
+    borderRadius: 8,
+    borderLeftWidth: 3,
+    borderLeftColor: theme.primary,
+  },
+  wayForwardTag: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: theme.primary,
+    marginBottom: 2,
+  },
+  wayForwardText: {
+    fontSize: 12,
+    color: theme.ink,
+    lineHeight: 18,
+  },
+  quickRepliesRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 8,
+  },
+  quickReplyChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: theme.cardSurface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: theme.primary,
+  },
+  quickReplyText: {
+    fontSize: 12,
+    color: theme.primary,
+    fontWeight: '600',
+  },
+  inputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 10,
+  },
+  textInput: {
+    flex: 1,
+    minHeight: 44,
+    backgroundColor: theme.bg,
+    borderWidth: 1,
+    borderColor: theme.outline,
+    borderRadius: theme.radius.card,
+    paddingHorizontal: 12,
+    fontSize: 14,
+    color: theme.ink,
+  },
+  sendBtn: {
+    width: 44,
+    height: 44,
+    backgroundColor: theme.primary,
+    borderRadius: theme.radius.card,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   emergencyStrip: {
     flexDirection: 'row',

@@ -106,6 +106,9 @@ def execute_voice_command(
         action_result["action"] = "replay"
     elif intent == "GENERATE_RECEIPT":
         action_result["action"] = "generate_receipt"
+    elif intent in ("LEGAL_QUERY", "UNKNOWN"):
+        action_result["follow_up_question"] = text
+        action_result["new_question_text"] = text
 
     # Load acknowledgement string
     i18n = load_i18n_strings()

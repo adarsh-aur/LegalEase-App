@@ -19,13 +19,22 @@ import { NeoButton } from '@/ui/NeoButton';
 import { Banner } from '@/ui/Banner';
 import { useTranslation } from '@/i18n';
 import { useSettingsStore, SupportedLang, LANGUAGE_META } from '@/state/settings';
-import { getVoices, getVoiceSampleUrl, updateUserPreferences } from '@/api/endpoints';
+import { getVoices, getVoiceSampleUrl, updateUserPreferences, getUserPreferences } from '@/api/endpoints';
 import { LegalAudioPlayer } from '@/audio/player';
-import { isDeviceVoiceAvailable, getAvailableDeviceVoices } from '@/audio/clientTts';
+import { isDeviceVoiceAvailable, getAvailableDeviceVoices, speakWithDeviceTts, stopDeviceTts, VoiceTone } from '@/audio/clientTts';
 import { Voice, Lang } from '@/api/types';
+import { Volume2, Sparkles } from 'lucide-react-native';
 
 const SUPPORTED_LANGS: SupportedLang[] = ['en', 'hi', 'bn', 'mr', 'kn', 'ml'];
 const RATE_STEPS = [0.80, 0.85, 0.90, 0.95, 1.00, 1.05, 1.10, 1.15, 1.20, 1.25];
+
+const TONE_OPTIONS: { id: VoiceTone; label: string; desc: string; pitchLabel: string }[] = [
+  { id: 'balanced', label: 'Balanced', desc: 'Standard conversational pitch', pitchLabel: '1.0×' },
+  { id: 'authoritative', label: 'Authoritative', desc: 'Deeper, formal legal tone', pitchLabel: '0.8×' },
+  { id: 'friendly', label: 'Friendly', desc: 'Warm, empathetic tone', pitchLabel: '1.2×' },
+  { id: 'deep', label: 'Deep', desc: 'Low resonance courtroom timbre', pitchLabel: '0.7×' },
+  { id: 'gentle', label: 'Gentle', desc: 'Soft reassuring tone for distressed citizens', pitchLabel: '1.3×' },
+];
 
 export default function VoiceSettingsScreen() {
   const router = useRouter();
@@ -35,24 +44,46 @@ export default function VoiceSettingsScreen() {
   const voiceOutputEnabled = useSettingsStore((s) => s.voiceOutputEnabled);
   const autoPlay = useSettingsStore((s) => s.autoPlay);
   const speakingRate = useSettingsStore((s) => s.speakingRate);
+  const voiceTone = useSettingsStore((s) => s.voiceTone);
+  const deviceVoiceByLang = useSettingsStore((s) => s.deviceVoiceByLang);
   const setVoiceOutputEnabled = useSettingsStore((s) => s.setVoiceOutputEnabled);
   const setAutoPlay = useSettingsStore((s) => s.setAutoPlay);
   const setSpeakingRate = useSettingsStore((s) => s.setSpeakingRate);
+  const setVoiceTone = useSettingsStore((s) => s.setVoiceTone);
+  const setDeviceVoice = useSettingsStore((s) => s.setDeviceVoice);
 
   const [voices, setVoices] = useState<Partial<Record<SupportedLang, Voice[]>>>({});
+  const [deviceVoices, setDeviceVoices] = useState<Partial<Record<SupportedLang, any[]>>>({});
   const [expanded, setExpanded] = useState<SupportedLang | null>(null);
-  const [selectedVoice, setSelectedVoice] = useState<Partial<Record<SupportedLang, string>>>({});
+  const [selectedVoice, setSelectedVoice] = useState<Partial<Record<SupportedLang, string>>>(deviceVoiceByLang || {});
   const [deviceVoiceAvail, setDeviceVoiceAvail] = useState<Partial<Record<SupportedLang, boolean>>>({});
   const [loading, setLoading] = useState<Partial<Record<SupportedLang, boolean>>>({});
   const [previewPlayer] = useState(() => new LegalAudioPlayer());
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savingPref, setSavingPref] = useState(false);
+  const [testingVoice, setTestingVoice] = useState(false);
+
+  // Initialize saved preferences from store and backend
+  useEffect(() => {
+    setSelectedVoice(deviceVoiceByLang || {});
+    if (userId) {
+      getUserPreferences(userId)
+        .then((p) => {
+          if (p?.voice_by_lang) {
+            setSelectedVoice((prev) => ({ ...prev, ...p.voice_by_lang }));
+          }
+        })
+        .catch(() => {});
+    }
+  }, [userId, deviceVoiceByLang]);
 
   // Check device voice availability for all langs
   useEffect(() => {
     SUPPORTED_LANGS.forEach(async (l) => {
-      const avail = await isDeviceVoiceAvailable(l);
+      const avail = await isDeviceVoiceAvailable(l as Lang);
       setDeviceVoiceAvail((prev) => ({ ...prev, [l]: avail }));
+      const devs = await getAvailableDeviceVoices(l as Lang);
+      setDeviceVoices((prev) => ({ ...prev, [l]: devs }));
     });
   }, []);
 
@@ -80,17 +111,41 @@ export default function VoiceSettingsScreen() {
 
   const handleSelectVoice = useCallback(async (l: SupportedLang, voiceId: string) => {
     setSelectedVoice((prev) => ({ ...prev, [l]: voiceId }));
+    await setDeviceVoice(l, voiceId);
     setSavingPref(true);
     try {
       await updateUserPreferences(userId, { voice_by_lang: { ...selectedVoice, [l]: voiceId } });
     } catch (err: any) {
-      // Revert on error
-      setSelectedVoice((prev) => ({ ...prev, [l]: prev[l] ?? '' }));
-      setErrorMsg(err.message || 'Failed to save voice preference.');
+      // Don't fail completely if server doesn't know local device voice
     } finally {
       setSavingPref(false);
     }
-  }, [userId, selectedVoice]);
+  }, [userId, selectedVoice, setDeviceVoice]);
+
+  const handleSelectTone = useCallback(async (tone: VoiceTone) => {
+    await setVoiceTone(tone);
+  }, [setVoiceTone]);
+
+  const handleTestVoiceTone = useCallback(async () => {
+    setTestingVoice(true);
+    setErrorMsg(null);
+    try {
+      const sampleSentences: Record<SupportedLang, string> = {
+        en: 'Welcome to LegalEase. I am your verified Indian legal advisor.',
+        hi: 'लीगलईज़ में आपका स्वागत है। मैं आपका सत्यापित कानूनी सहायक हूँ।',
+        bn: 'লিগ্যালইজে স্বাগতম। আমি আপনার আইনি সহকারী।',
+        mr: 'लीगलईझ मध्ये आपले स्वागत आहे. मी आपला कायदेशीर सहाय्यक आहे.',
+        kn: 'ಲೀಗಲ್ ಈಸ್‌ಗೆ ಸುಸ್ವಾಗತ. ನಾನು ನಿಮ್ಮ ಕಾನೂನು ಸಹಾಯಕ.',
+        ml: 'ലീഗൽ ഈസിലേക്ക് സ്വാഗതം. ഞാൻ നിങ്ങളുടെ നിയമ സഹായിയാണ്.',
+      };
+      const textToSpeak = sampleSentences[lang as SupportedLang] || sampleSentences.en;
+      await speakWithDeviceTts(textToSpeak, lang, speakingRate, voiceTone);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Could not test voice tone.');
+    } finally {
+      setTestingVoice(false);
+    }
+  }, [lang, speakingRate, voiceTone]);
 
   const handlePreviewVoice = useCallback(async (voiceId: string) => {
     try {
@@ -180,6 +235,60 @@ export default function VoiceSettingsScreen() {
                 <Text style={styles.rateBtnText}>+</Text>
               </TouchableOpacity>
             </View>
+          </NeoCard>
+
+          {/* Voice Tone & Character */}
+          <NeoCard style={styles.card}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+              <Text style={[typography.sectionLabel(lang), styles.cardTitle, { marginBottom: 0 }]}>Voice Tone & Pitch</Text>
+              <Sparkles size={16} color={theme.goldAccent} />
+            </View>
+            <Text style={[typography.caption(lang), { color: theme.inkMuted, marginBottom: 12 }]}>
+              Adjust the vocal inflection, resonance, and pitch for readouts.
+            </Text>
+            <View style={styles.toneGrid}>
+              {TONE_OPTIONS.map((tOpt) => {
+                const isSelected = voiceTone === tOpt.id;
+                return (
+                  <TouchableOpacity
+                    key={tOpt.id}
+                    style={[
+                      styles.toneBtn,
+                      isSelected && styles.toneBtnSelected,
+                      neo.raisedSm,
+                    ]}
+                    onPress={() => handleSelectTone(tOpt.id)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: isSelected }}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <Text style={[typography.bodyStrong(lang), { color: isSelected ? theme.primary : theme.ink, fontSize: 13 }]}>
+                        {tOpt.label}
+                      </Text>
+                      <Text style={[typography.caption(lang), { color: isSelected ? theme.primary : theme.inkMuted, fontSize: 11 }]}>
+                        {tOpt.pitchLabel}
+                      </Text>
+                    </View>
+                    <Text style={[typography.caption(lang), { color: theme.inkMuted, fontSize: 11, marginTop: 2 }]}>
+                      {tOpt.desc}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <TouchableOpacity
+              style={[styles.testVoiceBtn, neo.raisedSm]}
+              onPress={handleTestVoiceTone}
+              disabled={testingVoice}
+              accessibilityRole="button"
+              accessibilityLabel="Test current voice and tone"
+            >
+              <Volume2 size={16} color={theme.primary} style={{ marginRight: 8 }} />
+              <Text style={[typography.bodyStrong(lang), { color: theme.primary, fontSize: 13 }]}>
+                {testingVoice ? 'Speaking sample...' : 'Test Current Voice & Tone'}
+              </Text>
+            </TouchableOpacity>
           </NeoCard>
 
           {/* Per-language voice selection */}
@@ -318,4 +427,26 @@ const styles = StyleSheet.create({
     backgroundColor: theme.primaryTint,
   },
   previewBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  toneGrid: { gap: 8, marginBottom: 12 },
+  toneBtn: {
+    padding: 10,
+    borderRadius: theme.radius.chip,
+    borderWidth: 1,
+    borderColor: theme.outline,
+    backgroundColor: theme.bg,
+  },
+  toneBtnSelected: {
+    borderColor: theme.primary,
+    backgroundColor: theme.primaryTint,
+  },
+  testVoiceBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: theme.radius.chip,
+    borderWidth: 1,
+    borderColor: theme.primary,
+    backgroundColor: theme.primaryTint,
+  },
 });

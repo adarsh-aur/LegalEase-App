@@ -2,7 +2,7 @@ import os
 import re
 import threading
 from pathlib import Path
-from typing import Any, List, Optional
+from typing import Any, Dict, List, Optional
 
 import chromadb
 from chromadb.config import Settings
@@ -125,3 +125,61 @@ def get_or_create_collection(name: str):
         name=name,
         metadata={"hnsw:space": "cosine"},
     )
+
+
+def index_lawyer_profile(
+    lawyer_id: str,
+    full_name: str,
+    bar_enrollment_no: str,
+    state_bar_council: str,
+    primary_practice_area: str,
+    primary_court: str,
+    contact_phone: str = "",
+    email: str = "",
+    bio: str = "",
+) -> None:
+    collection = get_or_create_collection("lawyers_db")
+    doc_text = (
+        f"Advocate {full_name}. Bar Enrollment: {bar_enrollment_no}. State Bar: {state_bar_council}. "
+        f"Practice Area: {primary_practice_area}. Court: {primary_court}. Bio: {bio}"
+    )
+    vector = embed_texts([doc_text], is_query=False)[0]
+    collection.upsert(
+        ids=[lawyer_id],
+        embeddings=[vector],
+        documents=[doc_text],
+        metadatas=[{
+            "lawyer_id": lawyer_id,
+            "full_name": full_name,
+            "bar_enrollment_no": bar_enrollment_no,
+            "state_bar_council": state_bar_council,
+            "primary_practice_area": primary_practice_area,
+            "primary_court": primary_court,
+            "contact_phone": contact_phone,
+            "email": email,
+        }],
+    )
+
+
+def search_lawyers_vector(query: str, limit: int = 10) -> List[Dict[str, Any]]:
+    collection = get_or_create_collection("lawyers_db")
+    if collection.count() == 0:
+        return []
+    query_vector = embed_texts([query], is_query=True)[0]
+    res = collection.query(
+        query_embeddings=[query_vector],
+        n_results=min(limit, collection.count()),
+        include=["metadatas", "distances", "documents"],
+    )
+    results = []
+    if res and res["ids"] and len(res["ids"][0]) > 0:
+        for i, lid in enumerate(res["ids"][0]):
+            meta = res["metadatas"][0][i] if res["metadatas"] else {}
+            dist = res["distances"][0][i] if res["distances"] else 1.0
+            score = max(0.0, min(1.0, 1.0 - dist))
+            results.append({
+                "lawyer_id": lid,
+                "score": round(score, 3),
+                **meta,
+            })
+    return results

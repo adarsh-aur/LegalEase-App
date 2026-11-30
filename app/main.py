@@ -14,6 +14,7 @@ from app.routers import (
     health,
     ingest,
     languages,
+    lawyers,
     metadata,
     models,
     pipeline,
@@ -117,6 +118,7 @@ app.include_router(voice.router)
 app.include_router(metadata.router)
 app.include_router(setup.router)
 app.include_router(conversation.router)
+app.include_router(lawyers.router)
 
 
 @app.get("/{full_path:path}", response_class=FileResponse, include_in_schema=False)

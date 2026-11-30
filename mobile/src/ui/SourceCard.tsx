@@ -69,7 +69,11 @@ export const SourceCard: React.FC<SourceCardProps> = ({
       <View style={styles.footerRow}>
         {provenance ? (
           <Text style={[typography.caption(lang), styles.provenance]} numberOfLines={1}>
-            Source: {provenance}
+            Source: {isArticle ? `Constitution of India (Articles 12–35, 300A)` : provenance}
+          </Text>
+        ) : isArticle ? (
+          <Text style={[typography.caption(lang), styles.provenance]} numberOfLines={1}>
+            Source: Constitution of India (Articles 12–35, 300A)
           </Text>
         ) : (
           <View />

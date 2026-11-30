@@ -157,6 +157,26 @@ def init_db():
             """)
             cur.execute("CREATE INDEX IF NOT EXISTS idx_chat_user ON chat_sessions(user_id);")
 
+            # Lawyer Profiles (Problem e)
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS lawyer_profiles (
+                    lawyer_id TEXT PRIMARY KEY,
+                    full_name TEXT NOT NULL,
+                    email TEXT UNIQUE NOT NULL,
+                    password_hash TEXT NOT NULL,
+                    bar_enrollment_no TEXT NOT NULL,
+                    state_bar_council TEXT NOT NULL,
+                    year_of_enrollment TEXT,
+                    primary_practice_area TEXT,
+                    primary_court TEXT,
+                    contact_phone TEXT,
+                    bio TEXT,
+                    created_at TEXT NOT NULL
+                );
+            """)
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_lawyer_email ON lawyer_profiles(email);")
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_lawyer_bar ON lawyer_profiles(bar_enrollment_no);")
+
             # Seed landmark cases if not present
             core_cases = [
                 (
@@ -221,6 +241,106 @@ def init_db():
             conn.commit()
         finally:
             conn.close()
+
+
+def hash_password(password: str) -> str:
+    salt = "legalease_salt_2026"
+    return hashlib.sha256(f"{salt}:{password}".encode("utf-8")).hexdigest()
+
+
+def verify_password(password: str, hashed: str) -> bool:
+    return hash_password(password) == hashed
+
+
+def create_lawyer_profile(
+    lawyer_id: str,
+    full_name: str,
+    email: str,
+    password: str,
+    bar_enrollment_no: str,
+    state_bar_council: str,
+    year_of_enrollment: str = "2020",
+    primary_practice_area: str = "Constitutional Law & Writs",
+    primary_court: str = "High Court",
+    contact_phone: str = "",
+    bio: str = "",
+) -> Dict[str, Any]:
+    with _db_lock:
+        conn = get_connection()
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT lawyer_id FROM lawyer_profiles WHERE email = ?", (email.lower().strip(),))
+            if cur.fetchone():
+                raise ValueError("EMAIL_ALREADY_EXISTS")
+
+            pwd_hash = hash_password(password)
+            now_iso = datetime.now(timezone.utc).isoformat()
+            cur.execute(
+                """
+                INSERT INTO lawyer_profiles (
+                    lawyer_id, full_name, email, password_hash, bar_enrollment_no,
+                    state_bar_council, year_of_enrollment, primary_practice_area,
+                    primary_court, contact_phone, bio, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    lawyer_id,
+                    full_name.strip(),
+                    email.lower().strip(),
+                    pwd_hash,
+                    bar_enrollment_no.strip().upper(),
+                    state_bar_council.strip(),
+                    year_of_enrollment.strip(),
+                    primary_practice_area.strip(),
+                    primary_court.strip(),
+                    contact_phone.strip(),
+                    bio.strip(),
+                    now_iso,
+                ),
+            )
+            conn.commit()
+            return {
+                "lawyer_id": lawyer_id,
+                "full_name": full_name.strip(),
+                "email": email.lower().strip(),
+                "bar_enrollment_no": bar_enrollment_no.strip().upper(),
+                "state_bar_council": state_bar_council.strip(),
+                "year_of_enrollment": year_of_enrollment.strip(),
+                "primary_practice_area": primary_practice_area.strip(),
+                "primary_court": primary_court.strip(),
+                "contact_phone": contact_phone.strip(),
+                "bio": bio.strip(),
+                "created_at": now_iso,
+            }
+        finally:
+            conn.close()
+
+
+def get_lawyer_by_email(email: str) -> Optional[Dict[str, Any]]:
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM lawyer_profiles WHERE email = ?", (email.lower().strip(),))
+        row = cur.fetchone()
+        if not row:
+            return None
+        return dict(row)
+    finally:
+        conn.close()
+
+
+def get_lawyer_by_id(lawyer_id: str) -> Optional[Dict[str, Any]]:
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM lawyer_profiles WHERE lawyer_id = ?", (lawyer_id,))
+        row = cur.fetchone()
+        if not row:
+            return None
+        return dict(row)
+    finally:
+        conn.close()
+
 
 
 def check_sqlite_integrity() -> bool:
@@ -687,3 +807,103 @@ def save_chat_turn(
             conn.commit()
         finally:
             conn.close()
+
+
+def hash_password(password: str) -> str:
+    salt = "legalease_salt_2026"
+    return hashlib.sha256(f"{salt}:{password}".encode("utf-8")).hexdigest()
+
+
+def verify_password(password: str, hashed: str) -> bool:
+    return hash_password(password) == hashed
+
+
+def create_lawyer_profile(
+    lawyer_id: str,
+    full_name: str,
+    email: str,
+    password: str,
+    bar_enrollment_no: str,
+    state_bar_council: str,
+    year_of_enrollment: str = "2020",
+    primary_practice_area: str = "Constitutional Law & Writs",
+    primary_court: str = "High Court",
+    contact_phone: str = "",
+    bio: str = "",
+) -> Dict[str, Any]:
+    with _db_lock:
+        conn = get_connection()
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT lawyer_id FROM lawyer_profiles WHERE email = ?", (email.lower().strip(),))
+            if cur.fetchone():
+                raise ValueError("EMAIL_ALREADY_EXISTS")
+
+            pwd_hash = hash_password(password)
+            now_iso = datetime.now(timezone.utc).isoformat()
+            cur.execute(
+                """
+                INSERT INTO lawyer_profiles (
+                    lawyer_id, full_name, email, password_hash, bar_enrollment_no,
+                    state_bar_council, year_of_enrollment, primary_practice_area,
+                    primary_court, contact_phone, bio, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    lawyer_id,
+                    full_name.strip(),
+                    email.lower().strip(),
+                    pwd_hash,
+                    bar_enrollment_no.strip().upper(),
+                    state_bar_council.strip(),
+                    year_of_enrollment.strip(),
+                    primary_practice_area.strip(),
+                    primary_court.strip(),
+                    contact_phone.strip(),
+                    bio.strip(),
+                    now_iso,
+                ),
+            )
+            conn.commit()
+            return {
+                "lawyer_id": lawyer_id,
+                "full_name": full_name.strip(),
+                "email": email.lower().strip(),
+                "bar_enrollment_no": bar_enrollment_no.strip().upper(),
+                "state_bar_council": state_bar_council.strip(),
+                "year_of_enrollment": year_of_enrollment.strip(),
+                "primary_practice_area": primary_practice_area.strip(),
+                "primary_court": primary_court.strip(),
+                "contact_phone": contact_phone.strip(),
+                "bio": bio.strip(),
+                "created_at": now_iso,
+            }
+        finally:
+            conn.close()
+
+
+def get_lawyer_by_email(email: str) -> Optional[Dict[str, Any]]:
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM lawyer_profiles WHERE email = ?", (email.lower().strip(),))
+        row = cur.fetchone()
+        if not row:
+            return None
+        return dict(row)
+    finally:
+        conn.close()
+
+
+def get_lawyer_by_id(lawyer_id: str) -> Optional[Dict[str, Any]]:
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM lawyer_profiles WHERE lawyer_id = ?", (lawyer_id,))
+        row = cur.fetchone()
+        if not row:
+            return None
+        return dict(row)
+    finally:
+        conn.close()
+

@@ -184,13 +184,13 @@
       }
     ],
     "warnings": [],
-    "selected_at": "2026-11-27T13:30:44.430502+00:00"
+    "selected_at": "2026-11-30T11:23:04.097482+00:00"
   },
   "models": {
     "selected": {
       "llm": {
         "model_id": "qwen/qwen3.8-27b",
-        "score": 0.48,
+        "score": 0.484,
         "fallback_model_id": "qwen/qwen3.8-27b",
         "out_of_list": false
       },
@@ -219,9 +219,9 @@
           "grounding": 0.0,
           "translation": 0.85,
           "json": 1.0,
-          "latency_s": 0.86
+          "latency_s": 0.67
         },
-        "total": 0.48,
+        "total": 0.484,
         "trans_by_lang": {
           "hi": 0.85,
           "bn": 0.85,
@@ -252,7 +252,7 @@
       "kn",
       "ml"
     ],
-    "selected_at": "2026-11-27T13:31:04.094774+00:00"
+    "selected_at": "2026-11-30T11:23:17.823329+00:00"
   },
   "tts": {
     "selected": {
@@ -301,6 +301,6 @@
       }
     },
     "failed": [],
-    "selected_at": "2026-11-29T15:30:23.458169+00:00"
+    "selected_at": "2026-11-30T11:23:17.833161+00:00"
   }
 }

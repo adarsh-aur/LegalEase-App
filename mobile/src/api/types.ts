@@ -228,6 +228,7 @@ export type SpokenCommandResult = {
   action_result?: {
     speaking_rate?: number;
     new_question_text?: string;
+    follow_up_question?: string;
   };
   spoken_ack_audio_url?: string;
   spoken_ack_text?: string;
