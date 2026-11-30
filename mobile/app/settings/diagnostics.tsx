@@ -154,7 +154,7 @@ export default function DiagnosticsScreen() {
 
               <View style={styles.diagRow}>
                 <Text style={styles.diagKey}>Constitution Provisions:</Text>
-                <Text style={styles.diagVal}>{ingest?.constitution_rows ?? 395}</Text>
+                <Text style={styles.diagVal}>{ingest?.constitution_rows ?? '—'}</Text>
               </View>
 
               <View style={styles.diagRow}>

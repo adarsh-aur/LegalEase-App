@@ -1,5 +1,16 @@
 import { request, getActiveBaseUrl, resolveUrl } from './client';
 import {
+  normalizeSetupStatus,
+  normalizeHealth,
+  normalizeIngestStatus,
+  normalizeMetadataList,
+  normalizeDelete,
+  normalizeSearch,
+  normalizeVerifyArticle,
+  normalizeVerifyCase,
+  normalizeVerifyCitations,
+} from './normalize';
+import {
   HealthStatus,
   SetupStatus,
   BootstrapJob,
@@ -16,12 +27,14 @@ import {
 
 // #1 GET /health
 export async function getHealth(): Promise<HealthStatus> {
-  return request<HealthStatus>('/health', { method: 'GET', timeoutMs: 5000 });
+  const res = await request<HealthStatus>('/health', { method: 'GET', timeoutMs: 5000 });
+  return normalizeHealth(res);
 }
 
 // #49 GET /setup/status
 export async function getSetupStatus(): Promise<SetupStatus> {
-  return request<SetupStatus>('/setup/status', { method: 'GET', timeoutMs: 8000 });
+  const res = await request<SetupStatus>('/setup/status', { method: 'GET', timeoutMs: 8000 });
+  return normalizeSetupStatus(res);
 }
 
 // #50 POST /setup/bootstrap
@@ -151,7 +164,7 @@ export async function searchConstitution(payload: {
   min_score?: number;
   verified_only?: boolean;
 }): Promise<{ results: ConstitutionHit[]; total: number; dataset_as_of?: string }> {
-  return request<{ results: ConstitutionHit[]; total: number; dataset_as_of?: string }>(
+  const res = await request<any>(
     '/search/constitution',
     {
       method: 'POST',
@@ -166,6 +179,7 @@ export async function searchConstitution(payload: {
       timeoutMs: 20000,
     }
   );
+  return normalizeSearch<ConstitutionHit>(res);
 }
 
 // #26 POST /search/cases
@@ -183,12 +197,7 @@ export async function searchCases(payload: {
   dropped_unverified?: number;
   dataset_as_of?: string;
 }> {
-  return request<{
-    results: CaseHit[];
-    total: number;
-    dropped_unverified?: number;
-    dataset_as_of?: string;
-  }>('/search/cases', {
+  const res = await request<any>('/search/cases', {
     method: 'POST',
     body: {
       lang: 'auto',
@@ -200,6 +209,7 @@ export async function searchCases(payload: {
     },
     timeoutMs: 20000,
   });
+  return normalizeSearch<CaseHit>(res);
 }
 
 // #27 GET /constitution/articles/{article_no}
@@ -230,18 +240,12 @@ export async function verifyArticle(payload: {
   similarity?: number;
   closest_text?: string;
 }> {
-  return request<{
-    exists: boolean;
-    article_no: string;
-    title?: string;
-    is_verbatim?: boolean;
-    similarity?: number;
-    closest_text?: string;
-  }>('/verify/article', {
+  const res = await request<any>('/verify/article', {
     method: 'POST',
     body: payload,
     timeoutMs: 15000,
   });
+  return normalizeVerifyArticle(res);
 }
 
 // #30 POST /verify/case
@@ -260,21 +264,12 @@ export async function verifyCase(payload: {
     closest_text: string;
   }[];
 }> {
-  return request<{
-    exists: boolean;
-    matches: {
-      record_id: string;
-      case_title: string;
-      year: number;
-      similarity: number;
-      verbatim: boolean;
-      closest_text: string;
-    }[];
-  }>('/verify/case', {
+  const res = await request<any>('/verify/case', {
     method: 'POST',
     body: payload,
     timeoutMs: 15000,
   });
+  return normalizeVerifyCase(res);
 }
 
 // #31 POST /verify/citations
@@ -284,16 +279,12 @@ export async function verifyCitations(text: string): Promise<{
   articles: { article_no: string; verified: boolean; title?: string }[];
   unverified_mentions: string[];
 }> {
-  return request<{
-    all_verified: boolean;
-    checked_count: number;
-    articles: { article_no: string; verified: boolean; title?: string }[];
-    unverified_mentions: string[];
-  }>('/verify/citations', {
+  const res = await request<any>('/verify/citations', {
     method: 'POST',
     body: { text },
     timeoutMs: 20000,
   });
+  return normalizeVerifyCitations(res);
 }
 
 // #32 GET /voices?lang={code}
@@ -402,18 +393,14 @@ export async function getUserMetadata(
     timestamp: string;
   }[];
 }> {
-  return request<{
-    items: {
-      metadata_id: string;
-      english_summary: string;
-      topic_category: string;
-      detected_language_name_en: string;
-      timestamp: string;
-    }[];
-  }>(`/metadata?user_id=${encodeURIComponent(userId)}&limit=${limit}`, {
-    method: 'GET',
-    timeoutMs: 10000,
-  });
+  const res = await request<any>(
+    `/metadata?user_id=${encodeURIComponent(userId)}&limit=${limit}`,
+    {
+      method: 'GET',
+      timeoutMs: 10000,
+    }
+  );
+  return normalizeMetadataList(res);
 }
 
 // #43 GET /metadata/{metadata_id}
@@ -431,15 +418,11 @@ export async function deleteUserData(userId: string): Promise<{
   analyses_deleted: number;
   audio_files_deleted: number;
 }> {
-  return request<{
-    deleted: boolean;
-    metadata_records_deleted: number;
-    analyses_deleted: number;
-    audio_files_deleted: number;
-  }>(`/users/${encodeURIComponent(userId)}/data`, {
+  const res = await request<any>(`/users/${encodeURIComponent(userId)}/data`, {
     method: 'DELETE',
     timeoutMs: 15000,
   });
+  return normalizeDelete(res);
 }
 
 // Diagnostics (#2, #3, #12, #41)
@@ -462,11 +445,8 @@ export async function getIngestStatus(): Promise<{
   case_chunks: number;
   vector_count: number;
 }> {
-  return request<{
-    constitution_rows: number;
-    case_chunks: number;
-    vector_count: number;
-  }>('/ingest/status', { method: 'GET', timeoutMs: 5000 });
+  const res = await request<any>('/ingest/status', { method: 'GET', timeoutMs: 5000 });
+  return normalizeIngestStatus(res);
 }
 
 export async function getSelectedTts(): Promise<any> {

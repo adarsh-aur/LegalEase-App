@@ -166,11 +166,18 @@ export type SetupStatus = {
     KAGGLE_KEY?: 'set' | 'not_set';
   };
   features: {
-    llm: { available: boolean; needs_key?: string };
-    stt: { available: boolean; needs_key?: string };
-    tts_server: { available: boolean; needs_key?: string };
-    search_verified: { available: boolean };
-    constitution_lookup: { available: boolean };
+    llm?: { available: boolean; needs_key?: string };
+    stt?: { available: boolean; needs_key?: string };
+    tts_server?: { available: boolean; needs_key?: string };
+    search_verified?: { available: boolean };
+    constitution_lookup?: { available: boolean };
+    voice_input_server?: { available: boolean | 'client_side' | 'full' | 'partial'; reason?: string | null };
+    legal_reasoning?: { available: boolean | 'client_side' | 'full' | 'partial'; reason?: string | null };
+    translation?: { available: boolean | 'client_side' | 'full' | 'partial'; reason?: string | null };
+    search_verify?: { available: boolean | 'client_side' | 'full' | 'partial'; reason?: string | null };
+    tts_client?: { available: boolean | 'client_side' | 'full' | 'partial'; reason?: string | null };
+    metadata?: { available: boolean | 'client_side' | 'full' | 'partial'; reason?: string | null };
+    [key: string]: any;
   };
   kb: {
     ready: boolean;
