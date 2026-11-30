@@ -43,12 +43,11 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.web
+      args:
+        EXPO_PUBLIC_API_BASE_URL: ${EXPO_PUBLIC_API_BASE_URL:-http://localhost:8000}
     container_name: legalease-web
     ports:
       - "3000:80"
-    environment:
-      EXPO_PUBLIC_API_BASE_URL: ${EXPO_PUBLIC_API_BASE_URL:-http://localhost:8000}
-      CI: "1"
     depends_on:
       backend:
         condition: service_healthy

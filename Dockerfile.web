@@ -14,7 +14,8 @@ COPY mobile/ ./
 
 # Export production static web distribution (zero API keys required)
 ENV CI=1
-ENV EXPO_PUBLIC_API_BASE_URL=http://localhost:8000
+ARG EXPO_PUBLIC_API_BASE_URL=http://localhost:8000
+ENV EXPO_PUBLIC_API_BASE_URL=$EXPO_PUBLIC_API_BASE_URL
 RUN npx expo export -p web --output-dir dist
 
 # Stage 2: Serve using high-performance, lightweight Nginx
