@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import { createAudioPlayer } from 'expo-audio';
-import { fixHost } from '../api/client';
+import { resolveUrl } from '../api/client';
 
 export class LegalAudioPlayer {
   private player: any = null;
@@ -13,7 +13,7 @@ export class LegalAudioPlayer {
 
   async loadAndPlay(audioUrl: string): Promise<void> {
     await this.stop();
-    const resolvedUrl = fixHost(audioUrl);
+    const resolvedUrl = resolveUrl(audioUrl);
 
     // Web Implementation using HTML5 Audio element
     if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof (window as any).Audio !== 'undefined') {

@@ -7,19 +7,16 @@ import { ApiError } from './errors';
 const CLIENT_VERSION = 'legalease-mobile/1.0.0';
 
 export function defaultBaseUrl(): string {
-  if (process.env.EXPO_PUBLIC_API_BASE_URL) {
-    return process.env.EXPO_PUBLIC_API_BASE_URL;
+  const env = process.env.EXPO_PUBLIC_API_BASE_URL;
+  if (env && env.trim()) return env.trim();
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location) {
+    const { protocol, hostname, port, origin } = window.location;
+    const devPorts = ['8081', '19006', '3000']; // Expo web dev server / nginx-only container
+    return devPorts.includes(port) ? `${protocol}//${hostname}:8000` : origin; // else same-origin (FastAPI/Worker)
   }
-  if (typeof window !== 'undefined' && window.location && window.location.hostname) {
-    const proto = window.location.protocol || 'http:';
-    const hostname = window.location.hostname;
-    return `${proto}//${hostname}:8000`;
-  }
-  if (Platform.OS === 'android' && !Device.isDevice) {
-    return 'http://10.0.2.2:8000'; // Android emulator -> host machine
-  }
+  if (Platform.OS === 'android' && !Device.isDevice) return 'http://10.0.2.2:8000';
   const host = Constants.expoConfig?.hostUri?.split(':')[0];
-  return host ? `http://${host}:8000` : 'http://localhost:8000';
+  return host ? `http://${host}:8000` : 'http://127.0.0.1:8000';
 }
 
 export function getActiveBaseUrl(): string {
@@ -28,6 +25,12 @@ export function getActiveBaseUrl(): string {
     return override.trim().replace(/\/+$/, '');
   }
   return defaultBaseUrl().replace(/\/+$/, '');
+}
+
+export function resolveUrl(u?: string | null): string {
+  if (!u) return '';
+  if (u.startsWith('/')) return `${getActiveBaseUrl()}${u}`;
+  return fixHost(u);
 }
 
 /**
@@ -150,14 +153,28 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       // Non-JSON error
     }
 
-    const errDetail = errorJson?.error || errorJson || {};
+    const body = errorJson ?? {};
+    const raw = body.error ?? body.detail ?? body;
+    let code = `HTTP_${response.status}`;
+    let message = `Request failed with status ${response.status}`;
+    let det: any = {};
+    if (Array.isArray(raw)) { // FastAPI/pydantic validation error
+      code = 'VALIDATION_ERROR';
+      message = raw.map((e: any) => e?.msg).filter(Boolean).join('; ') || message;
+    } else if (typeof raw === 'string') { // Worker style {detail:"..."}
+      message = raw;
+    } else if (raw && typeof raw === 'object') { // {code,message,needs,...}
+      det = raw;
+      code = raw.code || code;
+      message = raw.message || message;
+    }
     throw new ApiError({
       status: response.status,
-      code: errDetail.code || `HTTP_${response.status}`,
-      message: errDetail.message || `Request failed with status ${response.status}`,
-      needs: errDetail.needs,
-      fallback: errDetail.fallback,
-      clientTtsRequired: errDetail.client_tts_required,
+      code,
+      message,
+      needs: det.needs,
+      fallback: det.fallback,
+      clientTtsRequired: det.client_tts_required ?? body.client_tts_required,
       requestId,
     });
   }

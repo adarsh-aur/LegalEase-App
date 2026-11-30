@@ -1,4 +1,4 @@
-import { request, getActiveBaseUrl, fixHost } from './client';
+import { request, getActiveBaseUrl, resolveUrl } from './client';
 import {
   HealthStatus,
   SetupStatus,
@@ -120,22 +120,26 @@ export async function analyzeIssue(payload: {
 
 // #39 POST /voice/analyze
 export async function voiceAnalyze(formData: FormData): Promise<VoiceAnalyze> {
-  return request<VoiceAnalyze>('/voice/analyze', {
+  const res = await request<VoiceAnalyze>('/voice/analyze', {
     method: 'POST',
     body: formData,
     isFormData: true,
     timeoutMs: 90000,
   });
+  if ((res as any)?.spoken?.audio_url) (res as any).spoken.audio_url = resolveUrl((res as any).spoken.audio_url);
+  return res;
 }
 
 // #38 POST /voice/command
 export async function sendVoiceCommand(formData: FormData): Promise<SpokenCommandResult> {
-  return request<SpokenCommandResult>('/voice/command', {
+  const res = await request<SpokenCommandResult>('/voice/command', {
     method: 'POST',
     body: formData,
     isFormData: true,
     timeoutMs: 25000,
   });
+  if (res?.spoken_ack_audio_url) res.spoken_ack_audio_url = resolveUrl(res.spoken_ack_audio_url);
+  return res;
 }
 
 // #25 POST /search/constitution
@@ -303,7 +307,7 @@ export async function getVoices(lang: Lang): Promise<{ voices: Voice[] }> {
 // #33 Voice sample URL
 export function getVoiceSampleUrl(voiceId: string): string {
   const base = getActiveBaseUrl();
-  return fixHost(`${base}/voices/${encodeURIComponent(voiceId)}/sample`);
+  return `${base}/voices/${encodeURIComponent(voiceId)}/sample`;
 }
 
 // #34 GET /users/{user_id}/preferences
@@ -345,14 +349,14 @@ export async function requestTts(payload: {
   );
   return {
     ...res,
-    audio_url: fixHost(res.audio_url),
+    audio_url: resolveUrl(res.audio_url),
   };
 }
 
 // #37 Audio URL helper
 export function getAudioUrl(audioId: string): string {
   const base = getActiveBaseUrl();
-  return fixHost(`${base}/audio/${encodeURIComponent(audioId)}`);
+  return `${base}/audio/${encodeURIComponent(audioId)}`;
 }
 
 // #21 POST /receipt
@@ -367,14 +371,14 @@ export async function createReceipt(analysisId: string): Promise<{
   });
   return {
     ...res,
-    download_url: fixHost(res.download_url),
+    download_url: resolveUrl(res.download_url),
   };
 }
 
 // #22 Receipt Download URL helper
 export function getReceiptDownloadUrl(receiptId: string): string {
   const base = getActiveBaseUrl();
-  return fixHost(`${base}/receipt/${encodeURIComponent(receiptId)}/download`);
+  return `${base}/receipt/${encodeURIComponent(receiptId)}/download`;
 }
 
 // #45 GET /analyses/{analysis_id}

@@ -1,5 +1,6 @@
-import { fixHost, defaultBaseUrl } from '../src/api/client';
+import { fixHost, defaultBaseUrl, resolveUrl, request } from '../src/api/client';
 import { ApiError } from '../src/api/errors';
+import { useSettingsStore } from '../src/state/settings';
 
 describe('API Client & Host Resolution (§7.1, §7.2, §7.4 & §12.1)', () => {
   test('fixHost replaces 127.0.0.1 or localhost with BASE host when BASE is remote', () => {
@@ -25,6 +26,56 @@ describe('API Client & Host Resolution (§7.1, §7.2, §7.4 & §12.1)', () => {
     expect(url).toBeDefined();
     expect(typeof url).toBe('string');
     expect(url.startsWith('http')).toBe(true);
+  });
+
+  test('resolveUrl resolves relative paths with active base URL', () => {
+    useSettingsStore.setState({ serverUrlOverride: 'http://h:8000' });
+    expect(resolveUrl('/audio/a1')).toBe('http://h:8000/audio/a1');
+    useSettingsStore.setState({ serverUrlOverride: null });
+  });
+
+  test('unwraps FastAPI error envelope with code and needs', async () => {
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+      headers: { get: () => 'application/json' },
+      json: async () => ({
+        detail: { code: 'KEY_NOT_SET', message: 'Key not set', needs: 'GROQ_API_KEY' },
+      }),
+    } as any);
+
+    try {
+      await expect(request('/test-error')).rejects.toMatchObject({
+        status: 503,
+        code: 'KEY_NOT_SET',
+        needs: 'GROQ_API_KEY',
+      });
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  test('unwraps FastAPI 422 validation error array into VALIDATION_ERROR', async () => {
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 422,
+      headers: { get: () => 'application/json' },
+      json: async () => ({
+        detail: [{ msg: 'bad field value' }],
+      }),
+    } as any);
+
+    try {
+      await expect(request('/test-val')).rejects.toMatchObject({
+        status: 422,
+        code: 'VALIDATION_ERROR',
+        message: 'bad field value',
+      });
+    } finally {
+      global.fetch = originalFetch;
+    }
   });
 
   test('ApiError correctly normalizes error fields', () => {
