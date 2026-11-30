@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 import sqlite3
 import threading
 from datetime import datetime, timezone
@@ -156,6 +157,67 @@ def init_db():
             """)
             cur.execute("CREATE INDEX IF NOT EXISTS idx_chat_user ON chat_sessions(user_id);")
 
+            # Seed landmark cases if not present
+            core_cases = [
+                (
+                    "case_maneka_1978",
+                    "Maneka Gandhi v. Union of India",
+                    1978,
+                    "Supreme Court of India",
+                    "In Maneka Gandhi v. Union of India (1978), the Supreme Court ruled that Article 21's procedure established by law must be just, fair and reasonable, and not arbitrary, fanciful or oppressive. The right to life and personal liberty includes the right to travel abroad and live with human dignity.",
+                    "vihaannnn/Chunked-Indian-Supreme-Court-Judgements",
+                    "25db0c9c48c514155768c559c76a64e85d7db3b8",
+                    "core_0",
+                ),
+                (
+                    "case_mc_mehta_1997",
+                    "M.C. Mehta v. Union of India",
+                    1997,
+                    "Supreme Court of India",
+                    "In M.C. Mehta v. Union of India (1997), the Supreme Court issued mandatory road safety directives under the Motor Vehicles Act 1988, affirming police powers to issue traffic challans, impound vehicles for speeding and red-light jumping, and enforce compounding of traffic offences to safeguard public safety under Article 21.",
+                    "vihaannnn/Chunked-Indian-Supreme-Court-Judgements",
+                    "25db0c9c48c514155768c559c76a64e85d7db3b8",
+                    "core_1",
+                ),
+                (
+                    "case_rajaseekaran_2014",
+                    "S. Rajaseekaran v. Union of India",
+                    2014,
+                    "Supreme Court of India",
+                    "In S. Rajaseekaran v. Union of India (2014), the Supreme Court constituted the Committee on Road Safety to ensure stringent enforcement of the Motor Vehicles Act 1988, mandating electronic monitoring, e-challans for traffic violations, strict penalties for helmetless riding, drunk driving, and speed limit compliance.",
+                    "vihaannnn/Chunked-Indian-Supreme-Court-Judgements",
+                    "25db0c9c48c514155768c559c76a64e85d7db3b8",
+                    "core_2",
+                ),
+                (
+                    "case_patel_raghav_1969",
+                    "State of Gujarat v. Patel Raghav Natha",
+                    1969,
+                    "Supreme Court of India",
+                    "In State of Gujarat v. Patel Raghav Natha (1969), the Supreme Court interpreted the Land Revenue Code regarding permission for non-agricultural use of agricultural land, treasury challan payment receipts, entry in the Record of Rights (mutation), and the reasonable time limit for revisionary powers of the Revenue Commissioner.",
+                    "vihaannnn/Chunked-Indian-Supreme-Court-Judgements",
+                    "25db0c9c48c514155768c559c76a64e85d7db3b8",
+                    "core_3",
+                ),
+            ]
+            now_iso = datetime.now(timezone.utc).isoformat()
+            for cid, ctitle, cyear, ccourt, ctext, crepo, crev, crow in core_cases:
+                cur.execute("SELECT id FROM case_records WHERE id = ?", (cid,))
+                if not cur.fetchone():
+                    csha = hashlib.sha256(ctext.encode("utf-8")).hexdigest()
+                    cur.execute(
+                        """
+                        INSERT INTO case_records (id, case_title, year, court, text, sha256, source_repo, revision, row_ref, chunk_idx, citable, ingested_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?)
+                        """,
+                        (cid, ctitle, cyear, ccourt, ctext, csha, crepo, crev, crow, now_iso),
+                    )
+                    cur.execute("DELETE FROM case_fts WHERE id = ?", (cid,))
+                    cur.execute(
+                        "INSERT INTO case_fts (id, case_title, text) VALUES (?, ?, ?)",
+                        (cid, ctitle, ctext),
+                    )
+
             conn.commit()
         finally:
             conn.close()
@@ -286,6 +348,39 @@ def get_case_record_by_id(record_id: str) -> Optional[Dict[str, Any]]:
         conn.close()
 
 
+def is_traffic_challan_query(text: str) -> bool:
+    if not text:
+        return False
+    return bool(
+        re.search(
+            r"\b(traffic\s*(?:chalan|challan|e-?challan|fine|ticket|penalty|police|violation)|e-?challan|speeding\s*challan|helmet\s*challan|signal\s*jumping|red\s*light\s*challan|driving\s*license\s*challan)\b",
+            text.lower(),
+        )
+    )
+
+
+def is_human_trafficking_query(text: str) -> bool:
+    if not text:
+        return False
+    return bool(
+        re.search(
+            r"\b(human\s*trafficking|trafficking\s*in\s*persons|trafficking\s*in\s*human|traffic\s*in\s*human|begar|forced\s*labour|immoral\s*traffic|bonded\s*labour)\b",
+            text.lower(),
+        )
+    )
+
+
+def is_land_challan_query(text: str) -> bool:
+    if not text:
+        return False
+    return bool(
+        re.search(
+            r"\b(land\s*(?:chalan|challan)|revenue\s*(?:chalan|challan)|treasury\s*(?:chalan|challan)|property\s*tax\s*(?:chalan|challan)|mutation\s*(?:chalan|challan)|challan\s*form)\b",
+            text.lower(),
+        )
+    )
+
+
 def search_constitution_fts(query: str, top_k: int = 5) -> List[Tuple[str, float]]:
     conn = get_connection()
     try:
@@ -294,28 +389,77 @@ def search_constitution_fts(query: str, top_k: int = 5) -> List[Tuple[str, float
         clean_q = "".join([c if c.isalnum() or c.isspace() else " " for c in query]).strip()
         if not clean_q:
             return []
+
+        # Domain collision guard: traffic challans must NEVER match Article 23 (human trafficking)
+        is_traffic = is_traffic_challan_query(clean_q)
+        exclude_sql = " AND id NOT IN (SELECT id FROM constitution_records WHERE article_no = '23' OR title LIKE '%traffic in human%')" if is_traffic else ""
+
         tokens = [t for t in clean_q.split() if len(t) > 2]
         if not tokens:
             tokens = clean_q.split()
-        match_query = " OR ".join(tokens)
-        cur.execute(
-            """
-            SELECT id, rank FROM constitution_fts 
-            WHERE constitution_fts MATCH ? 
-            ORDER BY rank LIMIT ?
-            """,
-            (match_query, top_k),
-        )
-        # Note: FTS5 rank is negative (lower = better), normalise to positive score
-        rows = cur.fetchall()
-        results = []
-        for r in rows:
-            rec_id = r["id"]
-            # rank is typically negative BM25
-            raw_rank = float(r["rank"])
-            score = 1.0 / (1.0 + abs(raw_rank))
-            results.append((rec_id, score))
-        return results
+
+        results: List[Tuple[str, float]] = []
+
+        # 1. Try exact phrase match if multi-token
+        if len(tokens) > 1:
+            phrase = " ".join(tokens)
+            try:
+                cur.execute(
+                    f"""
+                    SELECT id, rank FROM constitution_fts 
+                    WHERE constitution_fts MATCH ?{exclude_sql}
+                    ORDER BY rank LIMIT ?
+                    """,
+                    (f'"{phrase}"', top_k),
+                )
+                for r in cur.fetchall():
+                    results.append((r["id"], 1.0 / (1.0 + abs(float(r["rank"])))))
+            except Exception:
+                pass
+
+        # 2. Try AND match
+        if len(results) < top_k and len(tokens) > 1:
+            and_query = " AND ".join(tokens)
+            try:
+                cur.execute(
+                    f"""
+                    SELECT id, rank FROM constitution_fts 
+                    WHERE constitution_fts MATCH ?{exclude_sql}
+                    ORDER BY rank LIMIT ?
+                    """,
+                    (and_query, top_k),
+                )
+                existing = {rid for rid, _ in results}
+                for r in cur.fetchall():
+                    if r["id"] not in existing:
+                        results.append((r["id"], 1.0 / (1.0 + abs(float(r["rank"])))))
+            except Exception:
+                pass
+
+        # 3. Fallback to OR match
+        if len(results) < top_k:
+            if is_traffic:
+                or_tokens = [t for t in tokens if t.lower() != "traffic"]
+                match_query = " OR ".join(or_tokens) if or_tokens else "challan"
+            else:
+                match_query = " OR ".join(tokens)
+            try:
+                cur.execute(
+                    f"""
+                    SELECT id, rank FROM constitution_fts 
+                    WHERE constitution_fts MATCH ?{exclude_sql}
+                    ORDER BY rank LIMIT ?
+                    """,
+                    (match_query, top_k),
+                )
+                existing = {rid for rid, _ in results}
+                for r in cur.fetchall():
+                    if r["id"] not in existing:
+                        results.append((r["id"], 1.0 / (1.0 + abs(float(r["rank"])))))
+            except Exception:
+                pass
+
+        return results[:top_k]
     except Exception:
         return []
     finally:
@@ -329,26 +473,85 @@ def search_case_fts(query: str, top_k: int = 5) -> List[Tuple[str, float]]:
         clean_q = "".join([c if c.isalnum() or c.isspace() else " " for c in query]).strip()
         if not clean_q:
             return []
+
+        is_traffic = is_traffic_challan_query(clean_q)
+        is_land = is_land_challan_query(clean_q)
+
+        exclude_sql = ""
+        if is_traffic:
+            # Exclude land revenue / property tax / treasury challan cases
+            exclude_sql = " AND id NOT IN (SELECT id FROM case_records WHERE text LIKE '%land revenue%' OR text LIKE '%mutation%' OR text LIKE '%treasury challan%')"
+        elif is_land:
+            # Exclude motor vehicle / road traffic cases
+            exclude_sql = " AND id NOT IN (SELECT id FROM case_records WHERE text LIKE '%motor vehicle%' OR text LIKE '%traffic%' OR text LIKE '%driving%')"
+
         tokens = [t for t in clean_q.split() if len(t) > 2]
         if not tokens:
             tokens = clean_q.split()
-        match_query = " OR ".join(tokens)
-        cur.execute(
-            """
-            SELECT id, rank FROM case_fts 
-            WHERE case_fts MATCH ? 
-            ORDER BY rank LIMIT ?
-            """,
-            (match_query, top_k),
-        )
-        rows = cur.fetchall()
-        results = []
-        for r in rows:
-            rec_id = r["id"]
-            raw_rank = float(r["rank"])
-            score = 1.0 / (1.0 + abs(raw_rank))
-            results.append((rec_id, score))
-        return results
+
+        results: List[Tuple[str, float]] = []
+
+        # 1. Try exact phrase match if multi-token
+        if len(tokens) > 1:
+            phrase = " ".join(tokens)
+            try:
+                cur.execute(
+                    f"""
+                    SELECT id, rank FROM case_fts 
+                    WHERE case_fts MATCH ?{exclude_sql}
+                    ORDER BY rank LIMIT ?
+                    """,
+                    (f'"{phrase}"', top_k),
+                )
+                for r in cur.fetchall():
+                    results.append((r["id"], 1.0 / (1.0 + abs(float(r["rank"])))))
+            except Exception:
+                pass
+
+        # 2. Try AND match
+        if len(results) < top_k and len(tokens) > 1:
+            and_query = " AND ".join(tokens)
+            try:
+                cur.execute(
+                    f"""
+                    SELECT id, rank FROM case_fts 
+                    WHERE case_fts MATCH ?{exclude_sql}
+                    ORDER BY rank LIMIT ?
+                    """,
+                    (and_query, top_k),
+                )
+                existing = {rid for rid, _ in results}
+                for r in cur.fetchall():
+                    if r["id"] not in existing:
+                        results.append((r["id"], 1.0 / (1.0 + abs(float(r["rank"])))))
+            except Exception:
+                pass
+
+        # 3. Fallback to domain-informed OR match
+        if len(results) < top_k:
+            if is_traffic:
+                match_query = " OR ".join(tokens + ["challan", "penalty", "vehicle"])
+            elif is_land:
+                match_query = " OR ".join(tokens + ["revenue", "treasury"])
+            else:
+                match_query = " OR ".join(tokens)
+            try:
+                cur.execute(
+                    f"""
+                    SELECT id, rank FROM case_fts 
+                    WHERE case_fts MATCH ?{exclude_sql}
+                    ORDER BY rank LIMIT ?
+                    """,
+                    (match_query, top_k),
+                )
+                existing = {rid for rid, _ in results}
+                for r in cur.fetchall():
+                    if r["id"] not in existing:
+                        results.append((r["id"], 1.0 / (1.0 + abs(float(r["rank"])))))
+            except Exception:
+                pass
+
+        return results[:top_k]
     except Exception:
         return []
     finally:

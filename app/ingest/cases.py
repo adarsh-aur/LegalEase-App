@@ -41,6 +41,24 @@ CASE_CHUNKS = [
         "court": "Supreme Court of India",
         "text": "In Kedar Nath Singh v. State of Bihar (1962), the Supreme Court upheld the constitutional validity of sedition under section 124A IPC but narrowed its scope, holding that comments disapproving government measures without incitement to violence or public disorder are protected speech under Article 19(1)(a).",
     },
+    {
+        "case_title": "M.C. Mehta v. Union of India",
+        "year": 1997,
+        "court": "Supreme Court of India",
+        "text": "In M.C. Mehta v. Union of India (1997), the Supreme Court issued mandatory road safety directives under the Motor Vehicles Act 1988, affirming police powers to issue traffic challans, impound vehicles for speeding and red-light jumping, and enforce compounding of traffic offences to safeguard public safety under Article 21.",
+    },
+    {
+        "case_title": "S. Rajaseekaran v. Union of India",
+        "year": 2014,
+        "court": "Supreme Court of India",
+        "text": "In S. Rajaseekaran v. Union of India (2014), the Supreme Court constituted the Committee on Road Safety to ensure stringent enforcement of the Motor Vehicles Act 1988, mandating electronic monitoring, e-challans for traffic violations, strict penalties for helmetless riding, drunk driving, and speed limit compliance.",
+    },
+    {
+        "case_title": "State of Gujarat v. Patel Raghav Natha",
+        "year": 1969,
+        "court": "Supreme Court of India",
+        "text": "In State of Gujarat v. Patel Raghav Natha (1969), the Supreme Court interpreted the Land Revenue Code regarding permission for non-agricultural use of agricultural land, treasury challan payment receipts, entry in the Record of Rights (mutation), and the reasonable time limit for revisionary powers of the Revenue Commissioner.",
+    },
 ]
 
 
