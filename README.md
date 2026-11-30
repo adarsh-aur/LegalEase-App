@@ -48,14 +48,6 @@ cd LegalEase-FullStack
 docker compose up --build
 ```
 
-### Access Points
-- 🌐 **Web Application:** [`http://localhost:3000`](http://localhost:3000) (High-performance Nginx SPA)
-- ⚙️ **FastAPI REST Backend:** [`http://localhost:8000`](http://localhost:8000)
-- 📖 **Interactive OpenAPI Docs:** [`http://localhost:8000/docs`](http://localhost:8000/docs)
-- ☁️ **Live Cloudflare Edge:** [`https://legalease.sohomnandy9.workers.dev`](https://legalease.sohomnandy9.workers.dev)
-
----
-
 ## 🏆 107-Point Comprehensive Audit Certification
 
 The application has been audited and certified under the **107-Point Quality & Compliance Audit Method**, spanning six rigorous evaluation dimensions:
@@ -145,9 +137,6 @@ npx wrangler whoami
 # Deploy updated edge worker
 npx wrangler deploy
 ```
-
-- **Live URL:** [`https://legalease.sohomnandy9.workers.dev`](https://legalease.sohomnandy9.workers.dev)
-- All 51 core routes verified with 100% test pass rate via automated runner `scripts/test_cloudflare_endpoints.py`.
 
 ---
 
