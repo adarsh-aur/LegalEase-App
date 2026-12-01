@@ -157,7 +157,8 @@ source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 # 3. Install requirements
 pip install -r requirements.txt
 
-# 4. Optional: Set your Groq API key in .env for live LLM synthesis
+# 4. Optional: Copy .env.example and set your Groq API key for live LLM synthesis
+# cp .env.example .env
 # echo GROQ_API_KEY=gsk_your_key_here >> .env
 
 # 5. Launch server
@@ -171,6 +172,16 @@ npm install --legacy-peer-deps
 npx expo start
 ```
 Scan the terminal QR code with **Expo Go** on Android or iOS.
+
+### Running Tests
+```bash
+pytest
+```
+You can also run the smoke test scripts against a running server:
+```bash
+bash tests/no_key_smoke.sh
+bash tests/smoke.sh
+```
 
 ---
 
